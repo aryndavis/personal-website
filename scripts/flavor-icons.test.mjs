@@ -27,6 +27,7 @@ test('everyday wording finds the right icon', () => {
     ['pear', 'pear'], ['Pears', 'pear'], ['ripe pear', 'pear'], ['apricot', 'apricot'],
     ['cherries', 'cherry'], ['white peaches', 'peach'], ['Green apple', 'apple'],
     ['pineapple', 'pineapple'], ['grapefruit', 'grapefruit'], // not apple or grape
+    ['guava', 'guava'], ['ube', 'ube'], ['toasted rice', 'rice'], ['VINEGAR', 'pickle'], ['pickled', 'pickle'],
     ['strawberry jam', 'jam'], ['strawberries', 'strawberry'], ['orange blossom', 'flower'], ['orange peel', 'orange'],
     ['bell pepper', 'bell pepper'], ['black pepper', 'pepper'], ['honeysuckle', 'flower'], ['honey', 'honey'],
     ['petrol', 'petrol'], ['wet stone', 'stone'], ['slate', 'stone'], ['fresh-cut grass', 'grass'],
