@@ -1,6 +1,7 @@
 // Pixel art for the wine tasting card: a little picture for most tasting notes (the aroma wheel's terms
-// and a few Riesling favorites), plus the card's own icons. Faults (corked, sulfur, vinegar, wet
-// cardboard…) have none on purpose: a bottle with a fault doesn't get a card.
+// and a few Riesling favorites), plus the card's own icons. Faults (corked, sulfur, wet cardboard…) have
+// none on purpose: a bottle with a fault doesn't get a card. Vinegar gets the pickle jar, since in rice wines
+// and other ferments a vinegary tang is the point, not a flaw.
 // Same format as PixelIcon: one letter per pixel, '.' is transparent, letters are PixelIcon palette colors.
 
 /** Swaps colors in a grid, so one drawing can serve several things (a violet and a jasmine flower). */
@@ -50,6 +51,7 @@ export const FLAVOR_ART = {
   fig: ['...kkk...', '..kVVVk..', '.kVpppVk.', 'kVpRyRpVk', 'kVpyRypVk', 'kVpRyRpVk', '.kVpppVk.', '..kkkkk..'],
   jam: ['.kkkkkkk.', '.kpwpwpk.', 'kkkkkkkkk', 'kcWccccrk', 'kcwwwwwrk', 'kcwRwRwrk', 'kcwwwwwrk', 'kccccccrk', '.kkkkkkk.'],
   candy: recolor(WRAPPED_CANDY, { P: 'p', Q: 'd' }),
+  guava: ['....kG...', '..kkkkk..', '.kgGGGGk.', 'kgRRRRRGk', 'kGRpDpRLk', 'kGRRRRRLk', '.kGGGLLk.', '..kkkkk..'],
 
   // Flowers
   flower: recolor(FLOWER, { P: 'R', Q: 'd', C: 'y' }),
@@ -65,6 +67,11 @@ export const FLAVOR_ART = {
   anise: ['....k....', '...knk...', '.kkknkkk.', '.knnNnnk.', 'kknNyNnkk', '.knnNnnk.', '.kkknkkk.', '...knk...', '....k....'],
   mint: recolor(LEAF, { P: 'G', Q: 'L', C: 'g' }),
   eucalyptus: recolor(LEAF, { P: 'm', Q: 'S', C: 'w' }),
+
+  // Grains, roots and ferments
+  rice: ['..kkkkkkk..', '.kWWnWWWnk.', 'kWnWWWnWWWk', 'kkkkkkkkkkk', 'kbBbbbbbBbk', '.kbbbbbbbk.', '..kkkkkkk..', '...kkkkk...'],
+  ube: ['...kkkkk...', '.kkVlVVVkk.', 'kVlwVVVVVXk', 'kVVVVVXVVXk', 'kVVXVVVVXXk', '.kkVVVXXkk.', '...kkkkk...'],
+  pickle: ['.kkkkkkk.', '.kSSSSSk.', 'kkkkkkkkk', 'kwGwwwGwk', 'kwGgwgGwk', 'kwGgwgGwk', 'kwwGwGwwk', '.kkkkkkk.'],
 
   // Bakery, dairy and sweets
   bread: ['...kkkkk...', '.kknnnnnkk.', 'knnNnnNnnNk', 'knnnnnnnnnk', 'kNNNNNNNNNk', '.kkkkkkkkk.'],
@@ -118,13 +125,17 @@ const WORDS: Record<FlavorIcon, string[]> = {
   blackberry: ['blackberry', 'blackcurrant', 'black currant', 'cassis', 'black fruit', 'mulberry', 'boysenberry'],
   blueberry: ['blueberry'],
   grapes: ['grape', 'labrusca', 'methyl anthranilate', 'foxy'],
-  pineapple: ['pineapple', 'tropical', 'tropical fruit', 'passion fruit', 'mango', 'guava', 'lychee'],
+  pineapple: ['pineapple', 'tropical', 'tropical fruit', 'passion fruit', 'mango', 'lychee'],
   melon: ['melon', 'honeydew', 'cantaloupe', 'watermelon'],
   banana: ['banana', 'estery'],
   raisin: ['raisin', 'dried fruit', 'sultana', 'date'],
   fig: ['fig'],
   jam: ['jam', 'strawberry jam', 'jammy', 'compote', 'marmalade'],
   candy: ['artificial fruit', 'candy', 'bubblegum', 'cotton candy', 'jolly rancher'],
+  guava: ['guava', 'pink guava'],
+  rice: ['rice', 'toasted rice', 'sticky rice', 'rice cracker', 'mochi', 'sake'],
+  ube: ['ube', 'purple yam', 'taro', 'sweet potato'],
+  pickle: ['vinegar', 'vinegary', 'pickle', 'pickled', 'brine', 'briny', 'kimchi', 'kombucha'],
   flower: ['floral', 'flower', 'blossom', 'orange blossom', 'apple blossom', 'geranium', 'honeysuckle', 'linalool', 'terpene', 'elderflower', 'acacia', 'lavender'],
   rose: ['rose', 'rose petal'],
   violet: ['violet', 'iris'],
