@@ -1954,6 +1954,34 @@ button.pixel-button:active {
   margin-top: 16px;
 }
 
+.card-section .pairing-ideas + h3 {
+  margin-top: 16px;
+}
+
+/* Pairing ideas: the food, then why it works in smaller text. */
+.pairing-ideas {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pairing-ideas li {
+  display: grid;
+  gap: 2px;
+}
+
+.pairing-food {
+  font: 1.2rem/1.2 var(--terminal);
+}
+
+.pairing-why {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
 .card-profile dt {
   padding-top: 5px;
 }

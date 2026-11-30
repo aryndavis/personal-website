@@ -500,3 +500,11 @@ test('if clearing the preview fails after posting, an edit is turned away and YE
 test('wine help explains how to edit a preview', async () => {
   assert.match((await setup().send('wine help')).reply, /To change a preview before posting, text just the lines to change/)
 })
+
+test('stored notes can carry pairing ideas, checked for shape', () => {
+  const base = { wine: 'A', grape: 'Gamay', vintage: '2023', date: TODAY }
+  assert.ok(isTextNote({ ...base, pairingIdeas: [{ food: 'popcorn', why: 'Butter.', snack: true }, { food: 'brie', why: 'Cream.' }] }))
+  assert.ok(!isTextNote({ ...base, pairingIdeas: [{ food: 'popcorn' }] }))
+  assert.ok(!isTextNote({ ...base, pairingIdeas: [{ food: 'popcorn', why: 'x', extra: 1 }] }))
+  assert.ok(!isTextNote({ ...base, pairingIdeas: 'popcorn' }))
+})
