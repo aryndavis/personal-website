@@ -49,7 +49,31 @@
     "acidity": "medium-high",
     "tannin": "low",
     "pairedWith": "club crackers and a glazed donut",
-    "thoughts": "this is my Thanksgiving eve wine pick! I'm running low on white wines personally so I ran to my local wine shop and I always head straight to the Riesling shelf. This wine is nothing crazy special but I really enjoyed the high acidity here. There's a little syrup-y sweetness on the end of the palate if you hold it in your mouth for a bit, so that's fun. Eating it with a donut definitely tamped down both the sweetness in the donut and acidity in this wine so that was a great pairing. Not sure if I would serve this for thanksgiving dinner since it's so sharp but would drink it after!"
+    "thoughts": "this is my Thanksgiving eve wine pick! I'm running low on white wines personally so I ran to my local wine shop and I always head straight to the Riesling shelf. This wine is nothing crazy special but I really enjoyed the high acidity here. There's a little syrup-y sweetness on the end of the palate if you hold it in your mouth for a bit, so that's fun. Eating it with a donut definitely tamped down both the sweetness in the donut and acidity in this wine so that was a great pairing. Not sure if I would serve this for thanksgiving dinner since it's so sharp but would drink it after!",
+    "pairingIdeas": [
+      {
+        "food": "Thai green curry",
+        "why": "The hint of sweetness cools the heat, and the acidity cuts through the rich coconut milk."
+      },
+      {
+        "food": "pork schnitzel",
+        "why": "A Mosel classic: the bright acidity cuts the fried breading like a squeeze of lemon."
+      },
+      {
+        "food": "spicy fried chicken",
+        "why": "Off-dry Riesling is a go-to with spicy food, and the acidity resets your palate between bites."
+      },
+      {
+        "food": "green apple slices with sharp white cheddar",
+        "why": "The apple brings out the green apple note, and the salty cheese softens the acid so the fruit shines.",
+        "snack": true
+      },
+      {
+        "food": "Flamin’ Hot Cheetos",
+        "why": "The touch of sweetness cools the chili, and the lemon and orange notes act like a squeeze of lime on the chips.",
+        "snack": true
+      }
+    ]
   },
   {
     "wine": "Tobin James Radiance Chardonnay",
@@ -75,7 +99,31 @@
     "acidity": "medium",
     "tannin": "low",
     "pairedWith": "sticky rice",
-    "thoughts": "even though I drink a lot of white wines, I am not a huge fan of Chardonnay. Nothing against it personally, but I often find the ones I run into are not as buttery as I have hoped. I am currently on the hunt for the most buttery chardonnay that I can find! Aside from that, I do love the oak-y taste we can get from chardonnay. It makes me feel much more connected to the wine that I can taste the type of barrels it was held in. It really shows that all aspects of the winemaking process are intentional and important. Chardonnay feels so 'omni-wine' for me where it doesn't lean in any specific area so there's nothing particularly drawing me to it. However, on this journey, I am more than open to having my mind be changed or expanded, soooooooo it'll be great to have my mind changed about chardonnay! I have had some great ones though so maybe I will get another bottle soon and write about how much I love chardonnay next week lollllll"
+    "thoughts": "even though I drink a lot of white wines, I am not a huge fan of Chardonnay. Nothing against it personally, but I often find the ones I run into are not as buttery as I have hoped. I am currently on the hunt for the most buttery chardonnay that I can find! Aside from that, I do love the oak-y taste we can get from chardonnay. It makes me feel much more connected to the wine that I can taste the type of barrels it was held in. It really shows that all aspects of the winemaking process are intentional and important. Chardonnay feels so 'omni-wine' for me where it doesn't lean in any specific area so there's nothing particularly drawing me to it. However, on this journey, I am more than open to having my mind be changed or expanded, soooooooo it'll be great to have my mind changed about chardonnay! I have had some great ones though so maybe I will get another bottle soon and write about how much I love chardonnay next week lollllll",
+    "pairingIdeas": [
+      {
+        "food": "chicken piccata",
+        "why": "The lemon and capers echo the wine’s citrus, and the butter sauce matches its soft, buttery edge."
+      },
+      {
+        "food": "sushi",
+        "why": "A crisp, lightly oaked Chardonnay won’t overpower raw fish, and its lemon works like a squeeze of citrus."
+      },
+      {
+        "food": "brie",
+        "why": "The creamy cheese brings out the butter and vanilla, and the acidity keeps each bite fresh."
+      },
+      {
+        "food": "buttered popcorn",
+        "why": "Leans all the way into the butter note, the one I’m hunting for in Chardonnay, and the salt makes the lemon pop.",
+        "snack": true
+      },
+      {
+        "food": "lemon-pepper potato chips",
+        "why": "The lemon seasoning echoes the citrus in the glass, and salt softens the acidity so the vanilla comes forward.",
+        "snack": true
+      }
+    ]
   },
   {
     "wine": "Sông Cái Tung Tóe Sparkling Rice Wine Rosé",
@@ -103,7 +151,31 @@
     "acidity": "high",
     "tannin": "low",
     "pairedWith": "chicharrones",
-    "thoughts": "I loveeeee going to wine bars and finding something new! My friend in grad school recommended me this bar, Lai Rai in Chinatown, after class and I couldn't wait to check this place out. I am not super familiar with rice wines, but I loveeee the fermented and acidic taste. I am a big fan of anything soaked in vinegar (sauerkraut, pickles, kimchi, etc.) and I loved how this tasted. It was a fun little zing in every sip and just woke me up and made my senses feel alive. This made me super interested in trying more rice wines and becoming more familiar with them so I can dissect them like we would red or white wines. Super fun intro and I can't wait to expand!"
+    "thoughts": "I loveeeee going to wine bars and finding something new! My friend in grad school recommended me this bar, Lai Rai in Chinatown, after class and I couldn't wait to check this place out. I am not super familiar with rice wines, but I loveeee the fermented and acidic taste. I am a big fan of anything soaked in vinegar (sauerkraut, pickles, kimchi, etc.) and I loved how this tasted. It was a fun little zing in every sip and just woke me up and made my senses feel alive. This made me super interested in trying more rice wines and becoming more familiar with them so I can dissect them like we would red or white wines. Super fun intro and I can't wait to expand!",
+    "pairingIdeas": [
+      {
+        "food": "fried spring rolls (chả giò)",
+        "why": "The bubbles and high acidity cut through the crispy fried wrapper like a squeeze of lime."
+      },
+      {
+        "food": "bún chả",
+        "why": "The wine’s vinegary tang mirrors the sweet-and-sour dipping sauce, and it stands up to the smoky grilled pork."
+      },
+      {
+        "food": "bánh xèo",
+        "why": "A crispy rice-flour crêpe with a rice wine, so the toasted rice notes meet their match."
+      },
+      {
+        "food": "salt and vinegar chips",
+        "why": "Matching acid with acid makes the wine taste softer, so the plum and guava step forward.",
+        "snack": true
+      },
+      {
+        "food": "Japanese rice crackers (senbei)",
+        "why": "Toasty, soy-glazed rice brings out the toasted rice note from the purple sticky rice.",
+        "snack": true
+      }
+    ]
   },
   {
     "wine": "Shofang",
@@ -130,6 +202,30 @@
     "acidity": "medium-high",
     "tannin": "medium",
     "pairedWith": "chicharrones",
-    "thoughts": "I am so pleased to be learning so much on this journey! I had no idea China had major wine growing regions until I stumbled upon this! I had a glass of this at Lai Rai in Chinatown and was intrigued since I have never had wine from China before. One reason I have always preferred New World wines is that the land around the vineyards is often used for other things and I always imagine I am getting more notes outside of the grapes alone because of all the fun things the soil still has stored in it (everything on earth is connected ✨). I feel like that is even more the case here with wine grown in China, there were so many tasting notes that I didn't expect from a skin contact wine, especially the strength of floral and fresh notes compared to how acidic it was. There is so much wine in the world and that is what makes it all so special, and since I am young and fresh and do not feel pressured to learn all the ways of the Old World, I am excited to see what is going on in the New World fully."
+    "thoughts": "I am so pleased to be learning so much on this journey! I had no idea China had major wine growing regions until I stumbled upon this! I had a glass of this at Lai Rai in Chinatown and was intrigued since I have never had wine from China before. One reason I have always preferred New World wines is that the land around the vineyards is often used for other things and I always imagine I am getting more notes outside of the grapes alone because of all the fun things the soil still has stored in it (everything on earth is connected ✨). I feel like that is even more the case here with wine grown in China, there were so many tasting notes that I didn't expect from a skin contact wine, especially the strength of floral and fresh notes compared to how acidic it was. There is so much wine in the world and that is what makes it all so special, and since I am young and fresh and do not feel pressured to learn all the ways of the Old World, I am excited to see what is going on in the New World fully.",
+    "pairingIdeas": [
+      {
+        "food": "pork dumplings",
+        "why": "A touch of sweetness and bright acidity balance the rich filling and the soy-vinegar dip."
+      },
+      {
+        "food": "Peking duck",
+        "why": "The fruit and gentle tannin stand up to the fatty duck, and the floral notes play off the hoisin and scallion."
+      },
+      {
+        "food": "spicy Sichuan noodles",
+        "why": "Off-dry wines calm chili heat, and the floral aroma holds its own against the tingly Sichuan pepper."
+      },
+      {
+        "food": "prosciutto-wrapped cantaloupe",
+        "why": "Brings out the melon note, and the salty ham makes the wine taste even fruitier.",
+        "snack": true
+      },
+      {
+        "food": "blood orange slices with chili-lime salt",
+        "why": "The blood orange in the glass meets the real thing, and the hint of sweetness cools the chili.",
+        "snack": true
+      }
+    ]
   }
 ]

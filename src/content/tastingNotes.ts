@@ -1,4 +1,4 @@
-import type { Block, Body, BuyAgain, Level, Rating, Sweetness, WinePost, WinePrice, WineStyle } from './types'
+import type { Block, Body, BuyAgain, Level, Rating, Sweetness, WinePost, WinePrice, WineStyle, PairingIdea } from './types'
 
 /**
  * What you write for a tasting note. Only `wine`, `grape`, `vintage` and `date` are required;
@@ -42,6 +42,11 @@ export interface TastingNote {
   pairedWith?: string
   /** Your own pairing ideas; shown next to `pairedWith` as "would also go with". If you leave out both, suggestions are made from the grape or style. */
   suggestedPairings?: string[]
+  /**
+   * Pairing ideas with the reason each one works. Classic matches show as "Would also go with" (or "Try it with");
+   * snack: true ones are unconventional snacks picked to bring out a particular note in the wine.
+   */
+  pairingIdeas?: PairingIdea[]
 
   // Optional: the post
   /** Where you were, who you were with, why you opened it. */
@@ -246,9 +251,10 @@ function toPost(note: TastingNote, slug: string, visit: Visit): WinePost {
       // Your own ideas always show; made-up suggestions only when there's no pairing at all.
       suggestedPairings: list(note.suggestedPairings).length
         ? list(note.suggestedPairings)
-        : note.pairedWith?.trim()
+        : note.pairedWith?.trim() || note.pairingIdeas?.length
           ? undefined
           : suggestPairings(note.grape, style),
+      ...(note.pairingIdeas?.length ? { pairingIdeas: note.pairingIdeas } : {}),
       ...(visit.earlier.length ? { earlier: visit.earlier } : {}),
     },
     body,

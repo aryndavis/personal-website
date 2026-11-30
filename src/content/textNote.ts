@@ -275,6 +275,13 @@ export function isTextNote(value: unknown): value is TastingNote {
     const value = note[field]
     if ((STRING_FIELDS as readonly string[]).includes(field)) {
       if (typeof value !== 'string') return false
+    } else if (field === 'pairingIdeas') {
+      const ok = (idea: unknown) => {
+        if (!idea || typeof idea !== 'object') return false
+        const { food, why, snack, ...rest } = idea as Record<string, unknown>
+        return typeof food === 'string' && typeof why === 'string' && (snack === undefined || typeof snack === 'boolean') && !Object.keys(rest).length
+      }
+      if (!Array.isArray(value) || !value.every(ok)) return false
     } else if (field === 'flavors' || field === 'suggestedPairings' || field === 'tags') {
       if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return false
     } else if (field === 'style') {

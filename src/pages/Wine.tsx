@@ -5,7 +5,7 @@ import PixelWindow from '../components/PixelWindow'
 import { useFocusReturn } from '../components/Popup'
 import PostDialog from '../components/PostDialog'
 import Rating from '../components/Rating'
-import { BODY, LEVEL, SWEETNESS, meterFill, formatDate, newestFirst, type BuyAgain, type WinePost, type WinePrice, type WineStyle } from '../content/types'
+import { BODY, LEVEL, SWEETNESS, meterFill, formatDate, newestFirst, type BuyAgain, type PairingIdea, type WinePost, type WinePrice, type WineStyle } from '../content/types'
 import { everyday } from '../content/everyday'
 import { winePosts } from '../content/wine'
 import { href } from '../router'
@@ -56,6 +56,44 @@ const withIcon = (icon: IconName, text: ReactNode) => (
 )
 
 /** The tasting card after a tasting note's writing: verdict, ratings, facts, profile, tasting notes and pairings. */
+/** What I ate, classic matches and unconventional snacks, each with why it works. */
+function PairingIdeas({ pairedWith, ideas }: { pairedWith?: string; ideas: PairingIdea[] }) {
+  const list = (items: PairingIdea[]) => (
+    <ul className="pairing-ideas">
+      {items.map((idea) => (
+        <li key={idea.food}>
+          <span className="pairing-food">{idea.food}</span>
+          <span className="pairing-why">{idea.why}</span>
+        </li>
+      ))}
+    </ul>
+  )
+  const classic = ideas.filter((idea) => !idea.snack)
+  const snacks = ideas.filter((idea) => idea.snack)
+  return (
+    <section className="card-section">
+      {pairedWith && (
+        <>
+          <h3>{withIcon('cutlery', 'I paired it with')}</h3>
+          <p className="pairing">{pairedWith}</p>
+        </>
+      )}
+      {classic.length > 0 && (
+        <>
+          <h3>{pairedWith ? 'Would also go with' : withIcon('cutlery', 'Try it with')}</h3>
+          {list(classic)}
+        </>
+      )}
+      {snacks.length > 0 && (
+        <>
+          <h3>Unconventional snack pairings</h3>
+          {list(snacks)}
+        </>
+      )}
+    </section>
+  )
+}
+
 function TastingCard({ post }: { post: WinePost }) {
   if (!post.wine) return null
   const wine = post.wine
@@ -141,7 +179,9 @@ function TastingCard({ post }: { post: WinePost }) {
         </section>
       )}
 
-      {wine.pairedWith ? (
+      {wine.pairingIdeas && wine.pairingIdeas.length > 0 ? (
+        <PairingIdeas pairedWith={wine.pairedWith} ideas={wine.pairingIdeas} />
+      ) : wine.pairedWith ? (
         <section className="card-section">
           <h3>{withIcon('cutlery', 'I paired it with')}</h3>
           <p className="pairing">{wine.pairedWith}</p>

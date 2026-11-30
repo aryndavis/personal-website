@@ -97,8 +97,21 @@ export interface WineDetails {
   pairedWith?: string
   /** Shown as "Try it with" when there's no pairedWith. */
   suggestedPairings?: string[]
+  /**
+   * Pairing ideas with the reason each one works. Classic matches show as "Would also go with" (or "Try it with");
+   * snack: true ones are unconventional snacks picked to bring out a particular note in the wine.
+   */
+  pairingIdeas?: PairingIdea[]
   /** Earlier reviews of the same bottle (same wine and vintage), newest first. */
   earlier?: { slug: string; title: string; date: string }[]
+}
+
+/** One pairing idea and why it works with the wine. */
+export interface PairingIdea {
+  food: string
+  why: string
+  /** An unconventional snack rather than a classic match. */
+  snack?: boolean
 }
 
 export interface WinePost extends Entry {
