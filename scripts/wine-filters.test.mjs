@@ -39,3 +39,18 @@ test('filters narrow across kinds and widen within one', () => {
   assert.ok(matches(barolo, f({ bodies: ['medium'], worlds: ['old'] })))
   assert.ok(!matches(barolo, f({ prices: ['$$'] })), 'a bottle with no price never matches a price filter')
 })
+
+test('the last word of a tasting note decides its icon, so "dried fig" is a fig', async () => {
+  const { flavorIcon } = await import('../src/components/flavorIcons.ts')
+  for (const [flavor, icon] of [
+    ['dried fig', 'fig'], ['dried plum', 'plum'], ['green plum', 'plum'], ['dried lime', 'lime'], ['dried herb', 'hay'],
+    ['orange blossom', 'flower'], ['bell pepper', 'bell pepper'], ['green apple', 'apple'], ['strawberry jam', 'jam'], ['dried fruit', 'raisin'],
+  ]) assert.equal(flavorIcon(flavor), icon, flavor)
+})
+
+test('US places that share a name with Europe stay New World; more Old World places are known', () => {
+  for (const [region, world] of [
+    ['Dahlonega, Georgia', 'new'], ['New England', 'new'], ['Lebanon, Ohio', 'new'], ['Columbia Valley, Washington', 'new'],
+    ['Tokaji, Hungary', 'old'], ['Tokaji', 'old'], ['Bekaa Valley', 'old'], ['Cappadocia, Turkey', 'old'], ['England', 'old'],
+  ]) assert.equal(worldOf(region), world, region)
+})

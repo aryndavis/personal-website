@@ -1810,6 +1810,11 @@ button.pixel-button:active {
   display: none;
 }
 
+/* Faded bottles are inert, so they don't lift on hover either. */
+.bottle-dimmed:hover {
+  translate: none;
+}
+
 @media (max-width: 560px) {
   .filter-label {
     min-width: 100%;

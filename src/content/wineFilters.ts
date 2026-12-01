@@ -1,7 +1,7 @@
 // The wine rack's filters: tasting-note families, body, Old World vs. New World, and price.
 // Each bottle is sorted into these from what's already on its card, so a new note needs nothing extra.
-import { flavorIcon, type FlavorIcon } from '../components/flavorIcons.ts'
-import type { Body, WineDetails, WinePrice } from './types.ts'
+import { flavorIcon, normalize, type FlavorIcon } from '../components/flavorIcons.ts'
+import { PRICES, type Body, type WineDetails, type WinePrice } from './types.ts'
 
 export const FAMILIES = ['fresh', 'floral', 'stone', 'red', 'rich', 'earthy'] as const
 export type Family = (typeof FAMILIES)[number]
@@ -30,12 +30,18 @@ export const FAMILY_OF: Record<FlavorIcon, Family> = {
   petrol: 'earthy', pickle: 'earthy',
 }
 
-/** The families a wine's tasting notes fall into. */
+const familyCache = new WeakMap<WineDetails, Set<Family>>()
+
+/** The families a wine's tasting notes fall into (worked out once per wine). */
 export function familiesOf(wine: WineDetails): Set<Family> {
-  const families = new Set<Family>()
-  for (const flavor of wine.flavors ?? []) {
-    const icon = flavorIcon(flavor)
-    if (icon) families.add(FAMILY_OF[icon])
+  let families = familyCache.get(wine)
+  if (!families) {
+    families = new Set<Family>()
+    for (const flavor of wine.flavors ?? []) {
+      const icon = flavorIcon(flavor)
+      if (icon) families.add(FAMILY_OF[icon])
+    }
+    familyCache.set(wine, families)
   }
   return families
 }
@@ -60,38 +66,43 @@ const OLD = [
   'bordeaux', 'burgundy', 'bourgogne', 'champagne', 'loire', 'rhone', 'alsace', 'jura', 'beaujolais', 'provence', 'languedoc', 'chablis',
   'piedmont', 'piemonte', 'barolo', 'barbaresco', 'tuscany', 'toscana', 'chianti', 'veneto', 'sicily', 'etna',
   'rioja', 'ribera del duero', 'priorat', 'rias baixas', 'jerez', 'douro', 'vinho verde', 'mosel', 'rheingau', 'pfalz',
-  'wachau', 'tokaj', 'santorini', 'kakheti', 'dalmatia',
+  'wachau', 'tokaj', 'tokaji', 'santorini', 'kakheti', 'dalmatia', 'turkey', 'bekaa', 'luxembourg', 'macedonia',
 ]
 const NEW = [
   'usa', 'united states', 'california', 'oregon', 'washington', 'new york', 'finger lakes', 'virginia', 'texas', 'napa', 'sonoma',
   'paso robles', 'santa barbara', 'willamette', 'canada', 'ontario', 'british columbia', 'mexico', 'chile', 'argentina', 'mendoza',
   'uruguay', 'brazil', 'australia', 'barossa', 'new zealand', 'marlborough', 'south africa', 'stellenbosch',
   'china', 'ningxia', 'hebei', 'japan', 'korea', 'vietnam', 'india', 'thailand',
+  // US states and regions, so a town in Georgia, Ohio (Lebanon) or New England isn't read as Europe.
+  'new england', 'columbia valley', 'long island', 'hudson valley', 'michigan', 'ohio', 'pennsylvania', 'new jersey',
+  'north carolina', 'colorado', 'arizona', 'new mexico', 'idaho', 'missouri', 'vermont', 'massachusetts', 'maryland',
+  'alabama', 'tennessee', 'kentucky', 'illinois', 'indiana', 'wisconsin', 'minnesota', 'iowa', 'florida', 'south carolina',
+  'dahlonega', 'atlanta', 'north georgia', 'georgia usa',
 ]
-const simplify = (text: string) =>
-  ` ${text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
-    .replace(/[^a-z]+/g, ' ')
-    .trim()} `
-
-/** Old or New World, from the region (the last place named wins, so "Georgia" the country isn't the US state). */
+/**
+ * Old or New World, from the region. The place named last wins ("Kakheti, Georgia" is the country), and between
+ * places that end together, the longer one ("New England" over "England"). Unknown places give undefined.
+ */
 export function worldOf(region?: string): World | undefined {
   if (!region) return undefined
-  const text = simplify(region)
-  let best: { world: World; at: number } | undefined
-  for (const [world, places] of [['old', OLD], ['new', NEW]] as const) {
-    for (const place of places) {
+  const text = ` ${normalize(region)} `
+  let best: { world: World; end: number; length: number } | undefined
+  // "Georgia" is both a country (Old World) and a US state, so any other place named beside it decides first.
+  const places = [['old', OLD], ['new', NEW]] as const
+  for (const [world, list] of places) {
+    for (const place of list) {
+      if (place === 'georgia') continue
       const at = text.lastIndexOf(` ${place} `)
-      if (at >= 0 && (!best || at > best.at)) best = { world, at }
+      if (at < 0) continue
+      const end = at + place.length
+      if (!best || end > best.end || (end === best.end && place.length > best.length)) best = { world, end, length: place.length }
     }
   }
+  if (!best && text.includes(' georgia ')) return 'old'
   return best?.world
 }
 
-export const PRICES: WinePrice[] = ['$', '$$', '$$$', '$$$$']
+export { PRICES }
 
 export type Filters = { families: Family[]; bodies: BodyGroup[]; worlds: World[]; prices: WinePrice[] }
 export const NO_FILTERS: Filters = { families: [], bodies: [], worlds: [], prices: [] }

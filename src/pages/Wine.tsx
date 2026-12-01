@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flavorIcon } from '../components/flavorIcons'
 import PixelIcon, { type IconName } from '../components/PixelIcon'
 import PixelWindow from '../components/PixelWindow'
@@ -59,13 +59,12 @@ const withIcon = (icon: IconName, text: ReactNode) => (
   </span>
 )
 
-/** The tasting card after a tasting note's writing: verdict, ratings, facts, profile, tasting notes and pairings. */
-/** What I ate, classic matches and unconventional snacks, each with why it works. */
-function PairingIdeas({ pairedWith, ideas }: { pairedWith?: string; ideas: PairingIdea[] }) {
+/** What I ate, classic matches and unconventional snacks, each with why it works, plus any plain suggestions. */
+function PairingIdeas({ pairedWith, ideas, more }: { pairedWith?: string; ideas: PairingIdea[]; more?: string[] }) {
   const list = (items: PairingIdea[]) => (
     <ul className="pairing-ideas">
-      {items.map((idea) => (
-        <li key={idea.food}>
+      {items.map((idea, i) => (
+        <li key={`${i}-${idea.food}`}>
           <span className="pairing-food">{idea.food}</span>
           <span className="pairing-why">{idea.why}</span>
         </li>
@@ -94,10 +93,17 @@ function PairingIdeas({ pairedWith, ideas }: { pairedWith?: string; ideas: Pairi
           {list(snacks)}
         </>
       )}
+      {more && more.length > 0 && (
+        <>
+          <h3>{classic.length ? 'More ideas' : 'Would also go with'}</h3>
+          <p className="pairing">{more.join(' · ')}</p>
+        </>
+      )}
     </section>
   )
 }
 
+/** The tasting card after a tasting note's writing: verdict, ratings, facts, profile, tasting notes and pairings. */
 function TastingCard({ post }: { post: WinePost }) {
   if (!post.wine) return null
   const wine = post.wine
@@ -184,7 +190,7 @@ function TastingCard({ post }: { post: WinePost }) {
       )}
 
       {wine.pairingIdeas && wine.pairingIdeas.length > 0 ? (
-        <PairingIdeas pairedWith={wine.pairedWith} ideas={wine.pairingIdeas} />
+        <PairingIdeas pairedWith={wine.pairedWith} ideas={wine.pairingIdeas} more={wine.suggestedPairings} />
       ) : wine.pairedWith ? (
         <section className="card-section">
           <h3>{withIcon('cutlery', 'I paired it with')}</h3>
@@ -251,7 +257,8 @@ function FilterGroup<T extends string>({ label, options, labels, chosen, onToggl
  * Filters for the rack: tasting-note families, body, Old vs. New World and price. Bottles that don't match fade
  * out in place, so the rack keeps its shape.
  */
-function RackFilters({ bottles, filters, setFilters }: { bottles: WinePost[]; filters: Filters; setFilters: (filters: Filters) => void }) {
+function RackFilters({ bottles, filters, active, setFilters }: { bottles: WinePost[]; filters: Filters; active: boolean; setFilters: (filters: Filters) => void }) {
+  const box = useRef<HTMLDivElement>(null)
   const wines = bottles.map((post) => post.wine!)
   const present = {
     families: FAMILIES.filter((family) => wines.some((wine) => familiesOf(wine).has(family))),
@@ -265,15 +272,19 @@ function RackFilters({ bottles, filters, setFilters }: { bottles: WinePost[]; fi
       const list = filters[kind] as string[]
       setFilters({ ...filters, [kind]: list.includes(option) ? list.filter((item) => item !== option) : [...list, option] })
     }
-  const active = Object.values(filters).some((list) => list.length)
+  // Clearing removes the Clear button itself, so focus moves to the first filter instead of dropping to the page.
+  const clear = () => {
+    setFilters(NO_FILTERS)
+    box.current?.querySelector<HTMLButtonElement>('.filter-chip')?.focus()
+  }
   return (
-    <div className="rack-filters">
+    <div className="rack-filters" ref={box}>
       <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
       <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
       <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />
       <FilterGroup label="Price" options={present.prices} chosen={filters.prices} onToggle={toggle('prices')} />
       {active && (
-        <button type="button" className="filter-clear" onClick={() => setFilters(NO_FILTERS)}>
+        <button type="button" className="filter-clear" onClick={clear}>
           Clear filters
         </button>
       )}
@@ -284,7 +295,7 @@ function RackFilters({ bottles, filters, setFilters }: { bottles: WinePost[]; fi
 function Bottle({ post, dimmed }: { post: WinePost; dimmed?: boolean }) {
   const wine = post.wine!
   return (
-    <li className={`bottle ${styleClass(wine.style)}${dimmed ? ' bottle-dimmed' : ''}`}>
+    <li className={`bottle ${styleClass(wine.style)}${dimmed ? ' bottle-dimmed' : ''}`} inert={dimmed || undefined}>
       <a className="bottle-link" href={postLink(post)} data-slug={post.slug}>
         <span className="bottle-glass" aria-hidden="true" />
         <span className="bottle-label">
@@ -334,7 +345,22 @@ export default function WinePage({ slug }: { slug?: string }) {
   const stylesShown = STYLES.filter((style) => bottles.some((post) => post.wine?.style === style))
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const filtering = Object.values(filters).some((list) => list.length)
+  const [touched, setTouched] = useState(false)
   const shown = new Set(bottles.filter((post) => matches(post.wine!, filters)).map((post) => post.slug))
+  const chosen = [
+    ...filters.families.map((family) => FAMILY_LABEL[family]),
+    ...filters.bodies.map((body) => BODY_LABEL[body]),
+    ...filters.worlds.map((world) => WORLD_LABEL[world]),
+    ...filters.prices,
+  ].join(', ')
+  // Names the filters, so the announcement changes even when the count doesn't.
+  const status = !filtering
+    ? touched
+      ? `Showing all ${bottles.length} bottles.`
+      : ''
+    : shown.size
+      ? `Showing ${shown.size} of ${bottles.length} bottles: ${chosen}.`
+      : `No bottles match ${chosen}. Try fewer filters.`
 
   return (
     <div className="collection collection-wine">
@@ -371,9 +397,19 @@ export default function WinePage({ slug }: { slug?: string }) {
           <h2 id="rack-title" className="shelf-label">
             Tasting notes ({bottles.length})
           </h2>
-          {bottles.length > 1 && <RackFilters bottles={bottles} filters={filters} setFilters={setFilters} />}
+          {bottles.length > 1 && (
+            <RackFilters
+              bottles={bottles}
+              filters={filters}
+              active={filtering}
+              setFilters={(next) => {
+                setTouched(true)
+                setFilters(next)
+              }}
+            />
+          )}
           <p className="filter-status" aria-live="polite">
-            {filtering && (shown.size ? `Showing ${shown.size} of ${bottles.length} bottles.` : 'No bottles match all of those. Try fewer filters.')}
+            {status}
           </p>
           {bottles.length ? (
             <ul className="wine-rack">
