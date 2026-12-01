@@ -12,7 +12,7 @@
 //
 // While a preview is waiting, texting just the lines to change ("price: $$") edits it. See editTextNote.
 import type { TastingNote } from './tastingNotes.ts'
-import { BODY, LEVEL_OR_NONE, RATINGS, SWEETNESS, type BuyAgain, type Rating, type WinePrice, type WineStyle } from './types.ts'
+import { BODY, LEVEL_OR_NONE, PRICES, RATINGS, SWEETNESS, type BuyAgain, type Rating, type WinePrice, type WineStyle } from './types.ts'
 
 export const TEXT_TEMPLATE = `wine: Name, Grape, 2022
 producer:
@@ -35,7 +35,6 @@ notes:
 export const MAX_TEXT_LENGTH = 1600
 
 const STYLES: WineStyle[] = ['red', 'white', 'rosé', 'orange', 'sparkling', 'dessert']
-const PRICES: WinePrice[] = ['$', '$$', '$$$', '$$$$']
 const BUY_AGAIN: BuyAgain[] = ['yes', 'maybe', 'no']
 
 type Field = keyof TastingNote

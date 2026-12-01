@@ -172,10 +172,12 @@ const WORDS: Record<FlavorIcon, string[]> = {
   petrol: ['petrol', 'petroleum', 'diesel', 'kerosene', 'gasoline', 'tdn', 'tar'],
 }
 
-const normalize = (text: string) =>
+/** Lowercase letters and digits only, accents dropped (Vietnamese đ too): 'Điện Biên' → 'dien bien'. */
+export const normalize = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
+    .replace(/đ/gi, 'd')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
@@ -187,13 +189,23 @@ const singular = (word: string) =>
 // Both sides go through the same steps, so "molasses" still matches "molasses".
 const simplify = (text: string) => normalize(text).split(' ').map(singular).join(' ')
 
-// Every phrase, longest first, so the most specific match wins.
-const PHRASES = (Object.entries(WORDS) as [FlavorIcon, string[]][])
-  .flatMap(([icon, words]) => words.map((phrase) => ({ icon, words: simplify(phrase) })))
-  .sort((a, b) => b.words.length - a.words.length)
+const PHRASES = (Object.entries(WORDS) as [FlavorIcon, string[]][]).flatMap(([icon, words]) =>
+  words.map((phrase) => ({ icon, words: simplify(phrase) })),
+)
 
-/** The drawing for a tasting note, like "ripe pears" → pear, or undefined when nothing fits. */
+/**
+ * The drawing for a tasting note, like "ripe pears" → pear, or undefined when nothing fits. The match that ends
+ * latest wins, since the last word names the thing ("dried fig" is a fig, "green plum" a plum, "orange blossom"
+ * a flower); between matches that end together, the longer one ("bell pepper" over "pepper").
+ */
 export function flavorIcon(flavor: string): FlavorIcon | undefined {
   const text = ` ${simplify(flavor)} `
-  return PHRASES.find(({ words }) => text.includes(` ${words} `))?.icon
+  let best: { icon: FlavorIcon; end: number; length: number } | undefined
+  for (const { icon, words } of PHRASES) {
+    const at = text.lastIndexOf(` ${words} `)
+    if (at < 0) continue
+    const end = at + words.length
+    if (!best || end > best.end || (end === best.end && words.length > best.length)) best = { icon, end, length: words.length }
+  }
+  return best?.icon
 }
