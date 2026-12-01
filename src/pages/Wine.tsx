@@ -315,28 +315,9 @@ function Bottle({ post, dimmed }: { post: WinePost; dimmed?: boolean }) {
   )
 }
 
-/**
- * The monthly email sign-up: a link to the Substack subscribe page, in a new tab so the visitor keeps their place on
- * the rack. Hidden until the publication's address is set in src/site.ts.
- */
-function NewsletterSignup() {
-  const subscribe = newsletterSubscribeUrl(wineNewsletter.substackUrl)
-  if (!subscribe) return null
-  return (
-    <PixelWindow title="mailing_list.txt" tone="pink" className="newsletter-window">
-      <h2 className="newsletter-title">
-        <PixelIcon name="glass" size={22} /> Monthly wine mail
-      </h2>
-      <p>Once a month, I’ll send a roundup of everything new on the rack: the bottles I tried, what I thought, and any new guides. You can unsubscribe anytime.</p>
-      <a className="pixel-button" href={subscribe} target="_blank" rel="noopener noreferrer">
-        Subscribe on Substack →
-      </a>
-    </PixelWindow>
-  )
-}
-
 export default function WinePage({ slug }: { slug?: string }) {
   useFocusReturn(slug)
+  const subscribe = newsletterSubscribeUrl(wineNewsletter.substackUrl)
   const sorted = newestFirst(winePosts)
   const bottles = sorted.filter((post) => post.kind === 'tasting' && post.wine)
   const guides = sorted.filter((post) => post.kind === 'guide')
@@ -374,9 +355,22 @@ export default function WinePage({ slug }: { slug?: string }) {
         <PixelWindow title="readme_wine.txt" tone="lilac" className="page-intro">
           <div className="intro-row">
             <PixelIcon name="glass" size={56} />
-            <p>
-              My little wine diary. I’m still learning, and I love every sip of it. Pick a bottle off the rack to see what I thought!
-            </p>
+            <div>
+              <p>
+                My little wine diary. I’m still learning, and I love every sip of it. Pick a bottle off the rack to see what I thought!
+              </p>
+              {/* The monthly email, up top where it's seen. Hidden until the Substack address is set in src/site.ts. */}
+              {subscribe && (
+                <>
+                  <p className="intro-newsletter">
+                    Once a month, I’ll send a roundup of everything new on the rack: the bottles I tried, what I thought, and any new guides, on Substack.
+                  </p>
+                  <a className="pixel-button secondary" href={subscribe} target="_blank" rel="noopener noreferrer">
+                    💌 Subscribe ↗
+                  </a>
+                </>
+              )}
+            </div>
           </div>
         </PixelWindow>
       </section>
@@ -436,7 +430,6 @@ export default function WinePage({ slug }: { slug?: string }) {
         </section>
       </PixelWindow>
 
-      <NewsletterSignup />
 
       {guides.length > 0 && (
         <section className="guides" aria-labelledby="guides-title">
