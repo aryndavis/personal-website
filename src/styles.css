@@ -1783,22 +1783,36 @@ button.pixel-button:active {
   color: color-mix(in srgb, var(--ink) 75%, transparent);
 }
 
-/* A bottle that doesn't match the filters fades back but stays on its shelf. */
+/*
+ * A bottle that doesn't match the filters stays on its shelf, redrawn in pale colors. Opacity or a grayscale
+ * filter here would stack on the outline's drop-shadows and flicker in some browsers, so only colors change.
+ */
 .bottle-dimmed {
-  opacity: 0.22;
-  filter: grayscale(0.7);
-  transition: opacity 0.2s, filter 0.2s;
+  --glass: #ece4d8;
+  --foil: #ddd3c6;
+  --bottle-outline: #d6ccc0;
+}
+
+.bottle-dimmed .bottle-label {
+  border-color: #ddd3c6;
+  color: #b9ad9f;
+}
+
+.bottle-dimmed .bottle-vintage {
+  color: inherit;
+}
+
+.bottle-dimmed .bottle-glass::after {
+  background: transparent;
+}
+
+.bottle-dimmed .bottle-tag {
+  display: none;
 }
 
 @media (max-width: 560px) {
   .filter-label {
     min-width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bottle-dimmed {
-    transition: none;
   }
 }
 
@@ -1843,7 +1857,8 @@ button.pixel-button:active {
   height: 100%;
   color: var(--ink);
   text-decoration: none;
-  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink));
+  --outline: var(--bottle-outline, var(--ink));
+  filter: drop-shadow(3px 0 0 var(--outline)) drop-shadow(-3px 0 0 var(--outline)) drop-shadow(0 3px 0 var(--outline)) drop-shadow(0 -3px 0 var(--outline));
 }
 
 .bottle-link:focus-visible {
