@@ -58,6 +58,8 @@ export type Rating = (typeof RATINGS)[number]
 // Five-step scales for the tasting card's profile meters.
 export const SWEETNESS = ['bone dry', 'dry', 'off-dry', 'medium sweet', 'sweet'] as const
 export const BODY = ['light', 'medium-light', 'medium', 'medium-full', 'full'] as const
+/** Price tiers, cheapest first. */
+export const PRICES: readonly WinePrice[] = ['$', '$$', '$$$', '$$$$']
 export const LEVEL = ['low', 'medium-low', 'medium', 'medium-high', 'high'] as const
 /** Acidity and tannin can also be 'none' (tannin in most whites): the meter shows all five steps empty. */
 export const LEVEL_OR_NONE = ['none', ...LEVEL] as const

@@ -1699,6 +1699,110 @@ button.pixel-button:active {
   padding: 20px clamp(12px, 3vw, 28px) 24px;
 }
 
+/* Filters above the rack (Wine.tsx RackFilters). */
+.rack-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 6px;
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.filter-label {
+  min-width: 7.5em;
+  font: 600 12px/1 var(--pixel);
+  text-transform: uppercase;
+  color: var(--raspberry);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip,
+.filter-clear {
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font: 1.1rem/1.1 var(--terminal);
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  background: color-mix(in srgb, var(--pink) 30%, var(--white));
+}
+
+.filter-chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--white);
+  box-shadow: 2px 2px 0 var(--pink);
+}
+
+.filter-chip:focus-visible,
+.filter-clear:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.filter-clear {
+  justify-self: start;
+  background: transparent;
+  border-style: dashed;
+}
+
+.filter-status {
+  min-height: 1.3em;
+  margin: 0 0 4px;
+  font: 1.1rem/1.2 var(--terminal);
+  color: color-mix(in srgb, var(--ink) 75%, transparent);
+}
+
+/*
+ * A bottle that doesn't match the filters stays on its shelf, redrawn in pale colors. Opacity or a grayscale
+ * filter here would stack on the outline's drop-shadows and flicker in some browsers, so only colors change.
+ */
+.bottle-dimmed {
+  --glass: #ece4d8;
+  --foil: #ddd3c6;
+  --bottle-outline: #d6ccc0;
+}
+
+.bottle-dimmed .bottle-label {
+  border-color: #ddd3c6;
+  color: #b9ad9f;
+}
+
+.bottle-dimmed .bottle-vintage {
+  color: inherit;
+}
+
+.bottle-dimmed .bottle-glass::after {
+  background: transparent;
+}
+
+.bottle-dimmed .bottle-tag {
+  display: none;
+}
+
+/* Faded bottles are inert, so they don't lift on hover either. */
+.bottle-dimmed:hover {
+  translate: none;
+}
+
+@media (max-width: 560px) {
+  .filter-label {
+    min-width: 100%;
+  }
+}
+
 /* Rows of bottles, each standing on a wooden plank drawn by the background. */
 .wine-rack {
   --row: 252px;
@@ -1740,7 +1844,8 @@ button.pixel-button:active {
   height: 100%;
   color: var(--ink);
   text-decoration: none;
-  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink));
+  --outline: var(--bottle-outline, var(--ink));
+  filter: drop-shadow(3px 0 0 var(--outline)) drop-shadow(-3px 0 0 var(--outline)) drop-shadow(0 3px 0 var(--outline)) drop-shadow(0 -3px 0 var(--outline));
 }
 
 .bottle-link:focus-visible {
