@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { flavorIcon } from '../components/flavorIcons'
 import PixelIcon, { type IconName } from '../components/PixelIcon'
 import PixelWindow from '../components/PixelWindow'
@@ -8,6 +8,10 @@ import Rating from '../components/Rating'
 import { BODY, LEVEL, SWEETNESS, meterFill, formatDate, newestFirst, type BuyAgain, type PairingIdea, type WinePost, type WinePrice, type WineStyle } from '../content/types'
 import { everyday } from '../content/everyday'
 import { winePosts } from '../content/wine'
+import {
+  BODIES, BODY_LABEL, FAMILIES, FAMILY_LABEL, NO_FILTERS, PRICES, WORLDS, WORLD_LABEL,
+  bodyGroup, familiesOf, matches, worldOf, type Filters,
+} from '../content/wineFilters'
 import { href } from '../router'
 import { newsletterSubscribeUrl, sections, wineNewsletter } from '../site'
 
@@ -220,10 +224,67 @@ function TastingCard({ post }: { post: WinePost }) {
   )
 }
 
-function Bottle({ post }: { post: WinePost }) {
+/** One row of filter buttons. Only choices that some bottle on the rack has are shown. */
+function FilterGroup<T extends string>({ label, options, labels, chosen, onToggle }: {
+  label: string
+  options: readonly T[]
+  labels?: Record<T, string>
+  chosen: T[]
+  onToggle: (option: T) => void
+}) {
+  if (!options.length) return null
+  return (
+    <div className="filter-group" role="group" aria-label={label}>
+      <span className="filter-label">{label}</span>
+      <div className="filter-chips">
+        {options.map((option) => (
+          <button key={option} type="button" className="filter-chip" aria-pressed={chosen.includes(option)} onClick={() => onToggle(option)}>
+            {labels?.[option] ?? option}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Filters for the rack: tasting-note families, body, Old vs. New World and price. Bottles that don't match fade
+ * out in place, so the rack keeps its shape.
+ */
+function RackFilters({ bottles, filters, setFilters }: { bottles: WinePost[]; filters: Filters; setFilters: (filters: Filters) => void }) {
+  const wines = bottles.map((post) => post.wine!)
+  const present = {
+    families: FAMILIES.filter((family) => wines.some((wine) => familiesOf(wine).has(family))),
+    bodies: BODIES.filter((body) => wines.some((wine) => bodyGroup(wine.body) === body)),
+    worlds: WORLDS.filter((world) => wines.some((wine) => worldOf(wine.region) === world)),
+    prices: PRICES.filter((price) => wines.some((wine) => wine.price === price)),
+  }
+  const toggle =
+    <K extends keyof Filters>(kind: K) =>
+    (option: Filters[K][number]) => {
+      const list = filters[kind] as string[]
+      setFilters({ ...filters, [kind]: list.includes(option) ? list.filter((item) => item !== option) : [...list, option] })
+    }
+  const active = Object.values(filters).some((list) => list.length)
+  return (
+    <div className="rack-filters">
+      <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
+      <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
+      <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />
+      <FilterGroup label="Price" options={present.prices} chosen={filters.prices} onToggle={toggle('prices')} />
+      {active && (
+        <button type="button" className="filter-clear" onClick={() => setFilters(NO_FILTERS)}>
+          Clear filters
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Bottle({ post, dimmed }: { post: WinePost; dimmed?: boolean }) {
   const wine = post.wine!
   return (
-    <li className={`bottle ${styleClass(wine.style)}`}>
+    <li className={`bottle ${styleClass(wine.style)}${dimmed ? ' bottle-dimmed' : ''}`}>
       <a className="bottle-link" href={postLink(post)} data-slug={post.slug}>
         <span className="bottle-glass" aria-hidden="true" />
         <span className="bottle-label">
@@ -271,6 +332,9 @@ export default function WinePage({ slug }: { slug?: string }) {
   const index = slug ? sorted.findIndex((post) => post.slug === slug) : -1
   const open = index >= 0 ? sorted[index] : undefined
   const stylesShown = STYLES.filter((style) => bottles.some((post) => post.wine?.style === style))
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const filtering = Object.values(filters).some((list) => list.length)
+  const shown = new Set(bottles.filter((post) => matches(post.wine!, filters)).map((post) => post.slug))
 
   return (
     <div className="collection collection-wine">
@@ -307,10 +371,14 @@ export default function WinePage({ slug }: { slug?: string }) {
           <h2 id="rack-title" className="shelf-label">
             Tasting notes ({bottles.length})
           </h2>
+          {bottles.length > 1 && <RackFilters bottles={bottles} filters={filters} setFilters={setFilters} />}
+          <p className="filter-status" aria-live="polite">
+            {filtering && (shown.size ? `Showing ${shown.size} of ${bottles.length} bottles.` : 'No bottles match all of those. Try fewer filters.')}
+          </p>
           {bottles.length ? (
             <ul className="wine-rack">
               {bottles.map((post) => (
-                <Bottle key={post.slug} post={post} />
+                <Bottle key={post.slug} post={post} dimmed={filtering && !shown.has(post.slug)} />
               ))}
             </ul>
           ) : (

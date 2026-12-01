@@ -1717,6 +1717,91 @@ button.pixel-button:active {
   padding: 20px clamp(12px, 3vw, 28px) 24px;
 }
 
+/* Filters above the rack (Wine.tsx RackFilters). */
+.rack-filters {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 6px;
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.filter-label {
+  min-width: 7.5em;
+  font: 600 12px/1 var(--pixel);
+  text-transform: uppercase;
+  color: var(--raspberry);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip,
+.filter-clear {
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font: 1.1rem/1.1 var(--terminal);
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  background: color-mix(in srgb, var(--pink) 30%, var(--white));
+}
+
+.filter-chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--white);
+  box-shadow: 2px 2px 0 var(--pink);
+}
+
+.filter-chip:focus-visible,
+.filter-clear:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.filter-clear {
+  justify-self: start;
+  background: transparent;
+  border-style: dashed;
+}
+
+.filter-status {
+  min-height: 1.3em;
+  margin: 0 0 4px;
+  font: 1.1rem/1.2 var(--terminal);
+  color: color-mix(in srgb, var(--ink) 75%, transparent);
+}
+
+/* A bottle that doesn't match the filters fades back but stays on its shelf. */
+.bottle-dimmed {
+  opacity: 0.22;
+  filter: grayscale(0.7);
+  transition: opacity 0.2s, filter 0.2s;
+}
+
+@media (max-width: 560px) {
+  .filter-label {
+    min-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottle-dimmed {
+    transition: none;
+  }
+}
+
 /* Rows of bottles, each standing on a wooden plank drawn by the background. */
 .wine-rack {
   --row: 252px;
