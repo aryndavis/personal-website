@@ -1,0 +1,7 @@
+// The chance (0 to 1) that a cutout shows a jacket, given its CLIP image embedding.
+const scores = descriptions.map(({ vector }) => (SCALE * dot(vector, image)) / length(image))
+// Softmax over every description; the jacket descriptions' combined share is the answer.
+const best = Math.max(...scores)
+const weights = scores.map((score) => Math.exp(score - best))
+const total = weights.reduce((sum, w) => sum + w, 0)
+const jacketChance = descriptions.reduce((sum, { answer }, i) => sum + (answer === 'jacket' ? weights[i] : 0), 0) / total

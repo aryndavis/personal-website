@@ -1,0 +1,6 @@
+const owners = touching.map((counts) => {
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([label]) => label)
+  if (!ranked.length) return undefined // touches nothing: dropped
+  const candidates = OUTER_PARTS.has(part) ? outer.filter((label) => !(part === 'sleeve' && SLEEVELESS.includes(label))) : []
+  return ranked.find((label) => candidates.includes(label)) ?? candidates[0] ?? ranked[0]
+})
