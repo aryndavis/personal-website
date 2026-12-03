@@ -5,5 +5,5 @@ export const GROUPS: Group[] = [
   { kind: 'jacket', category: 'jacket', labels: OUTER_LAYERS, minArea: 0.008 },
   { kind: 'pants', category: 'bottom', labels: ['pants'], minArea: 0.008 },
   { kind: 'shoes', category: 'shoes', labels: ['shoe'], minArea: 0.002 },
-  // …skirts, dresses, hats, bags, scarves and belts
+  // …shorts, skirts, dresses and jumpsuits, hats, bags, scarves and belts
 ]
