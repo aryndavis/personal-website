@@ -1,0 +1,5 @@
+env.fetch = (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), self.location.origin)
+  const real = url.origin === self.location.origin ? MODEL_FILES.get(decodeURIComponent(url.pathname)) : undefined
+  return real ? fetch(new URL(real, self.location.origin), init) : Promise.resolve(new Response(null, { status: 404 }))
+}

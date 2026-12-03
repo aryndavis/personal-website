@@ -1110,6 +1110,10 @@ button.pixel-button:active {
   line-height: 1.7;
 }
 
+.post-body strong {
+  font-weight: 700;
+}
+
 .post-body a {
   color: var(--raspberry);
   text-decoration-thickness: 2px;

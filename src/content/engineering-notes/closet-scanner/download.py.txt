@@ -1,0 +1,9 @@
+from huggingface_hub import snapshot_download
+
+# Pin the exact version of the model, so the conversion can be repeated.
+snapshot_download(
+    'sayeed99/segformer-b3-fashion',
+    revision='e2474a9e7643d349ac6c525549b736b736e7e216',
+    local_dir='src',
+    allow_patterns=['*.json', 'model.safetensors'],
+)

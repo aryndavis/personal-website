@@ -1,0 +1,5 @@
+const owners = touching.map((counts) => {
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([label]) => label)
+  if (OUTER_PARTS.has(part) && outer.length) return ranked.find((label) => outer.includes(label)) ?? outer[0]
+  return ranked[0]
+})
