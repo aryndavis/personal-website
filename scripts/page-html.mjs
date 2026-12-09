@@ -14,12 +14,19 @@ export const STATIC_PAGES = ['/sms/', '/terms/', '/privacy/']
 const escape = (text) =>
   String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
-/** Replaces exactly one match, so a template change can't silently skip a tag. */
+/**
+ * Replaces exactly one match, so a template change can't silently skip a tag. `replacement` is a function
+ * (given the match and its groups) or text used exactly as written: never a replace() pattern, where "$$"
+ * would become "$" (as in a wine's price).
+ */
 function replaceOnce(html, pattern, replacement, what) {
   const matches = html.match(new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`))
   if (matches?.length !== 1) throw new Error(`index.html should have exactly one ${what}, found ${matches?.length ?? 0}`)
-  return html.replace(pattern, replacement)
+  return html.replace(pattern, typeof replacement === 'function' ? replacement : () => replacement)
 }
+
+/** Sets the text between a tag's two captured halves, e.g. a meta tag's content. */
+const between = (value) => (_, start, end) => `${start}${value}${end}`
 
 const PRERENDER = /<main class="prerender">[\s\S]*?<\/main>/
 const STRUCTURED_DATA = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/
@@ -77,7 +84,10 @@ const BUY_AGAIN = { yes: 'Yes', maybe: 'Maybe', no: 'No' }
 /** A wine's tasting card as plain text: the same facts the app's card shows. */
 export function tastingCardHtml(wine) {
   if (!wine) return ''
-  const pairings = wine.pairingIdeas?.length ? wine.pairingIdeas.map((idea) => `${idea.food} (${idea.why})`).join('; ') : wine.suggestedPairings?.join(', ')
+  const ideas = (list) => list.map((idea) => `${idea.food} (${idea.why})`).join('; ')
+  const classic = (wine.pairingIdeas ?? []).filter((idea) => !idea.snack)
+  const snacks = (wine.pairingIdeas ?? []).filter((idea) => idea.snack)
+  const more = wine.suggestedPairings?.join(', ')
   const facts = [
     ['Wine', `${wine.name} ${wine.vintage}`],
     ['Producer', wine.producer],
@@ -94,7 +104,10 @@ export function tastingCardHtml(wine) {
     ['Tannin', wine.tannin],
     ['Tasting notes', wine.flavors?.length && wine.flavors.join(', ')],
     ['Paired with', wine.pairedWith],
-    [wine.pairedWith ? 'Would also go with' : 'Try it with', pairings],
+    [wine.pairedWith ? 'Would also go with' : 'Try it with', ideas(classic)],
+    ['Unconventional snack pairings', ideas(snacks)],
+    // As in the app: with pairing ideas, the plain list is extra; without them, it's the main suggestion.
+    [wine.pairingIdeas?.length ? (classic.length ? 'More ideas' : 'Would also go with') : wine.pairedWith ? 'Would also go with' : 'Try it with', more],
   ].filter(([, value]) => value)
   return [
     '        <section>',
@@ -139,7 +152,7 @@ function pageNode(page, tags) {
     isPartOf: { '@id': isWinePath(page.path) ? WINE_SITE['@id'] : `${ORIGIN}/#site` },
   }
   const post = page.post
-  if (!post) return { '@type': wineHome ? 'Blog' : 'CollectionPage', ...base, ...(wineHome && { author: PERSON }) }
+  if (!post) return { '@type': wineHome ? 'Blog' : page.article ? 'WebPage' : 'CollectionPage', ...base, ...(wineHome && { author: PERSON }) }
   const keywords = post.tags.filter((tag) => tag !== 'guide').join(', ')
   const written = {
     ...base,
@@ -191,15 +204,15 @@ function structuredData(html, page, tags) {
 function writeTags(template, tags) {
   let html = template
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${escape(tags.title)}</title>`, '<title>')
-  html = replaceOnce(html, /(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${escape(tags.description)}$2`, 'description')
-  html = replaceOnce(html, /(<link rel="canonical" href=")[^"]*(")/, `$1${escape(tags.url)}$2`, 'canonical link')
-  html = replaceOnce(html, /(<meta property="og:url" content=")[^"]*(")/, `$1${escape(tags.url)}$2`, 'og:url')
-  html = replaceOnce(html, /(<meta property="og:site_name" content=")[^"]*(")/, `$1${escape(tags.siteName)}$2`, 'og:site_name')
-  html = replaceOnce(html, /(<meta property="og:title" content=")[^"]*(")/, `$1${escape(tags.previewTitle)}$2`, 'og:title')
-  html = replaceOnce(html, /(<meta property="og:description" content=")[^"]*(")/, `$1${escape(tags.previewDescription)}$2`, 'og:description')
-  html = replaceOnce(html, /(<meta property="og:type" content=")[^"]*(")/, `$1${tags.article ? 'article' : 'website'}$2`, 'og:type')
-  html = replaceOnce(html, /(<meta property="og:image" content=")[^"]*(")/, `$1${ORIGIN}${escape(tags.image.src)}$2`, 'og:image')
-  return replaceOnce(html, /(<meta property="og:image:alt" content=")[^"]*(")/, `$1${escape(tags.image.alt)}$2`, 'og:image:alt')
+  html = replaceOnce(html, /(<meta\s+name="description"\s+content=")[^"]*(")/, between(escape(tags.description)), 'description')
+  html = replaceOnce(html, /(<link rel="canonical" href=")[^"]*(")/, between(escape(tags.url)), 'canonical link')
+  html = replaceOnce(html, /(<meta property="og:url" content=")[^"]*(")/, between(escape(tags.url)), 'og:url')
+  html = replaceOnce(html, /(<meta property="og:site_name" content=")[^"]*(")/, between(escape(tags.siteName)), 'og:site_name')
+  html = replaceOnce(html, /(<meta property="og:title" content=")[^"]*(")/, between(escape(tags.previewTitle)), 'og:title')
+  html = replaceOnce(html, /(<meta property="og:description" content=")[^"]*(")/, between(escape(tags.previewDescription)), 'og:description')
+  html = replaceOnce(html, /(<meta property="og:type" content=")[^"]*(")/, between(tags.article ? 'article' : 'website'), 'og:type')
+  html = replaceOnce(html, /(<meta property="og:image" content=")[^"]*(")/, between(`${ORIGIN}${escape(tags.image.src)}`), 'og:image')
+  return replaceOnce(html, /(<meta property="og:image:alt" content=")[^"]*(")/, between(escape(tags.image.alt)), 'og:image:alt')
 }
 
 /** The HTML for one page. The home page keeps index.html's own summary (and, as tests check, its tags). */
@@ -211,7 +224,7 @@ export function renderPage(template, page) {
   // Wine pages point feed readers at the RSS feed, so pasting genzwithaglass.com into one finds it.
   if (isWinePath(page.path)) {
     const feed = `<link rel="alternate" type="application/rss+xml" title="${escape(wineDomain.name)}" href="${wineDomain.url}/feed.xml" />`
-    html = replaceOnce(html, /(<link rel="canonical" href="[^"]*" \/>)/, `$1\n    ${feed}`, 'canonical link')
+    html = replaceOnce(html, /(<link rel="canonical" href="[^"]*" \/>)/, (link) => `${link}\n    ${feed}`, 'canonical link')
   }
   // Full addresses, since a wine page and the pages it links to can live on different domains.
   const links = page.links.map((link) => `          <li><a href="${escape(publicUrl(link.href))}">${escape(link.text)}</a></li>`).join('\n')

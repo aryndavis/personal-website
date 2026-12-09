@@ -260,16 +260,57 @@ test('the 404 page is not indexed and has no canonical address', () => {
 
 const structured = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph']
 const prerendered = (html) => html.match(/<main class="prerender">[\s\S]*?<\/main>/)[0]
+const asHtml = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+test('text with "$" signs is written exactly as is, in the page and in its tags', () => {
+  const tricky = 'A $$ bottle, $& and $\' and $` and $1'
+  const html = renderPage(template, {
+    ...page,
+    description: tricky,
+    post: { kind: 'tasting', date: '2026-11-02', tags: [], body: [{ type: 'p', text: tricky }], wine: { name: 'Pricey', grape: 'Gamay', vintage: '2024', price: '$$$' } },
+  })
+  const escaped = asHtml(tricky)
+  assert.match(html, new RegExp(`name="description"\\s+content="${escaped.replace(/[$^*+?.()|[\]{}\\]/g, '\\$&')}"`))
+  assert.ok(prerendered(html).includes(`<p>${escaped}</p>`))
+  assert.ok(prerendered(html).includes('<dd>$$$ ($30–50)</dd>'))
+  assert.equal(html.match(/<html/g).length, 1, 'no second copy of the page pasted in')
+})
+
+test('the tasting card keeps classic pairings, snack pairings and other ideas apart, as the app does', () => {
+  const main = prerendered(
+    renderPage(template, {
+      ...page,
+      post: {
+        kind: 'tasting', date: '2026-11-02', tags: [], body: [],
+        wine: {
+          name: 'Test', grape: 'Chardonnay', vintage: '2023', pairedWith: 'Roast chicken', suggestedPairings: ['lobster'],
+          pairingIdeas: [{ food: 'Chicken piccata', why: 'the butter' }, { food: 'Popcorn', why: 'more butter', snack: true }],
+        },
+      },
+    }),
+  )
+  assert.match(main, /<dt>Would also go with<\/dt><dd>Chicken piccata \(the butter\)<\/dd>/)
+  assert.match(main, /<dt>Unconventional snack pairings<\/dt><dd>Popcorn \(more butter\)<\/dd>/)
+  assert.match(main, /<dt>More ideas<\/dt><dd>lobster<\/dd>/)
+})
+
+test('a single page without a written post (a book note) is a web page, not a list of pages', () => {
+  const book = pages.find((p) => p.path.startsWith('/bookshelf/'))
+  assert.equal(structured(renderPage(template, book)).at(-1)['@type'], 'WebPage')
+  assert.equal(structured(renderPage(template, pages.find((p) => p.path === '/bookshelf'))).at(-1)['@type'], 'CollectionPage')
+})
 
 test('every written page carries its whole text in the HTML, not just a summary', () => {
   for (const p of pages.filter((p) => p.post)) {
     const main = prerendered(renderPage(template, p))
     const paragraphs = p.post.body.filter((block) => block.type === 'p' && typeof block.text === 'string')
     for (const block of paragraphs) {
-      const start = block.text.slice(0, 40).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      assert.ok(main.includes(start), `${p.path} is missing "${block.text.slice(0, 40)}"`)
+      assert.ok(main.includes(asHtml(block.text.slice(0, 40))), `${p.path} is missing "${block.text.slice(0, 40)}"`)
     }
-    assert.match(main, new RegExp(`<time datetime="${p.post.date}">|${p.post.period ?? '^$'}`), `${p.path} shows its date`)
+    // The byline: the date (or, for work that spans time, its period), then the author.
+    const byline = main.match(/\n\s*<p>([^\n]*?) · by <a href="https:\/\/arynlynn\.com\/">Aryn Davis<\/a><\/p>/)?.[1]
+    const expected = p.post.period ? asHtml(p.post.period) : `<time datetime="${p.post.date}">`
+    assert.ok(byline?.startsWith(expected), `${p.path} shows its date in the byline`)
   }
 })
 
