@@ -101,14 +101,17 @@ export const guides: WinePost[] = [
         type: 'p',
         text: 'I first heard about this in a wine class at Wine Outlet in Seattle, and I was honestly shocked at how mean we are to grapes. A lot of the world’s most celebrated wine comes from poor, rocky ground, not much water, and vines that are struggling a little on purpose. It made me curious what wine would taste like if the grapes had an easy life, so I went back to the basics of how they’re grown.',
       },
+      { type: 'h', text: 'How a grapevine grows' },
       {
         type: 'p',
         text: 'A grapevine is a climbing plant, and with plenty of water and nutrients it will happily spend its energy on long shoots and big leaves rather than fruit. Most vineyard vines are also grafted onto the roots of a hardier vine, mostly to protect them from phylloxera, a tiny root pest that wiped out much of Europe’s vineyards in the late 1800s.',
       },
+      { type: 'h', text: 'The vineyard year' },
       {
         type: 'p',
         text: 'The vineyard year starts in winter, when growers prune the dormant vines and choose how many buds get to grow. The vines bud in spring and flower in early summer, and by midsummer the grapes soften and red varieties change color, a stage called véraison. Ripening runs until harvest in late summer or fall, as sugar builds and acid drops. Cool nights slow that drop, which is why so many great wine regions have warm days and chilly nights.',
       },
+      { type: 'h', text: 'Why growers make vines struggle' },
       {
         type: 'p',
         text: 'This is where it gets counterintuitive. Instead of giving vines everything they want, many growers hold back on purpose. They plant on poor, rocky soils where water drains straight through, crowd the vines together so their roots compete, and in dry regions water only as much as the vines need to keep going. Some even cut off perfectly good bunches in summer, a “green harvest,” so the vine puts everything into the grapes that are left.',
@@ -125,6 +128,7 @@ export const guides: WinePost[] = [
         type: 'p',
         text: 'There’s a limit in the other direction, too. Under too much stress, a vine shuts down to save water and stops ripening its grapes, so the goal is always just enough struggle.',
       },
+      { type: 'h', text: 'Heat, and the 2003 Dom Pérignon' },
       {
         type: 'p',
         text: 'Heat is one of the hardest stresses for a vine to handle, which brings me to one of my favorite Real Housewives moments. Mary Cosby, a cast member on The Real Housewives of Salt Lake City, once insisted that 2003 Dom Pérignon, a Champagne, was made from the best grapes of all time because of the heatwave that hit Europe that summer. I have to give her some credit.',
@@ -133,10 +137,12 @@ export const guides: WinePost[] = [
         type: 'p',
         text: 'Champagne is a region in northeastern France, and only sparkling wine made there is allowed to be called Champagne. Its 2003 season started with hard spring frosts right after the buds had opened, which wiped out a big part of the crop before it could grow. Then the heat set in, building from May into a record-breaking heatwave in July and August. With that much heat and so little water, vines can stop photosynthesizing altogether, and the grapes that do ripen lose their acid fast while their sugar shoots up. That’s a real problem in Champagne, where high acidity is what keeps the wine fresh and lets it age. Most producers decided the grapes were too ripe to make a vintage wine that year, meaning one made only from a single year’s harvest. A few big houses, including Dom Pérignon and Krug, made one anyway, and critics expected the wines to be heavy and overripe. Instead, Dom Pérignon’s 2003 was well reviewed when it was finally released, and a later release with years of extra aging was praised too. So “best grapes of all time” is a stretch, but Mary wasn’t completely wrong. It’s a perfect example of how much a hard year shapes what ends up in the bottle.',
       },
+      { type: 'h', text: 'Reading it on a label' },
       {
         type: 'p',
         text: 'You can see all this on labels, too. “Old vines” usually means vines that are decades old, with deep roots and naturally smaller crops. And Riesling, my favorite, is famous for the Mosel in Germany, where vines grow on slate slopes so steep that most of the work has to be done by hand.',
       },
+      { type: 'h', text: 'Deciding when to pick' },
       {
         type: 'p',
         text: 'All that struggle builds up to one decision, which is when to pick. Growers measure sugar, check acidity and taste the grapes, and some even chew the seeds, which turn brown and crunchy once the grapes are ripe. Picking early keeps more acid, which is why grapes for sparkling wine usually come in first.',
@@ -163,18 +169,22 @@ export const guides: WinePost[] = [
         type: 'p',
         text: 'In a series of wine classes I took (shoutout to Wine Outlet in Seattle!), the instructor knew about my dislike of apples and brought in a Granny Smith for me to try. I’ve disliked apples since I was a kid, so it was my first apple in years, and it largely tasted like the note I’d been smelling in wine. Granny Smiths are supposed to have one of the most distinctive flavors of any apple (or so I’ve heard), so maybe it makes sense that the taste and the smell lined up for me. I wonder whether other fruits, like blackcurrant, apricot or even other kinds of apple, would have the same parallel to what we find in wine, or whether they’d taste completely different from what I imagined.',
       },
+      { type: 'h', text: 'Two senses, one glass' },
       {
         type: 'p',
         text: 'We tend to think of taste and smell as closely connected, and they are (anything you eat with a stuffy nose proves that). But the more I taste, the more the nose and the tongue feel like two separate senses reading the same glass. Some notes only exist on the nose: I can smell hay in a wine, but I’m not sure I know what hay tastes like. Others change on the way from one to the other, and grassy notes on the nose often come across as more floral on my tongue.',
       },
+      { type: 'h', text: 'What acid and tannin change' },
       {
         type: 'p',
         text: 'Acid is one of the most interesting parts of this for me, because it shapes what you taste and the aftertaste much more than what you smell. You can sort of smell acid, usually as citrus on the nose, but some very acidic wines don’t taste especially lemony. A wine can be really acidic and still be grounded in floral notes, so the acid never feels overpowering. And sometimes high acidity actually makes it easier for me to taste other, non-acidic notes that I couldn’t pick up as easily on the nose. Tannins do something similar in red wine: with your tongue occupied by those sensations, new flavors come forward that you never noticed when you were only smelling the glass.',
       },
+      { type: 'h', text: 'Why blind tastings are humbling' },
       {
         type: 'p',
         text: 'I think this distinction is also why most people are so bad at blind tastings at first, and why they can be so humbling even if you drink wine often. At this stage, I can really only tell red from white (which is obvious) and pick out Riesling, my favorite, just because I drink it so often. Everything else still feels completely unknown to me.',
       },
+      { type: 'h', text: 'How personal aromas are' },
       {
         type: 'p',
         text: 'There’s also an odd tension between how subjective aromas are and how objectively we often treat them. I’ve never been to a wine tasting competition myself, but I’ve heard in past wine classes that not everyone there lands on the same aromas; instead, people usually lock in on a common few that everyone agrees on. It feels like an open secret in wine that aromas aren’t necessarily concrete, and yet there’s still real anxiety about sharing the notes you pick up at a tasting. No one can actually tell you that you didn’t smell or taste something.',
@@ -183,6 +193,7 @@ export const guides: WinePost[] = [
         type: 'p',
         text: 'We already know genetics shape how we experience certain tastes and smells; cilantro tasting like soap to some people is the classic example. So I’m not sure why wine is so much more stubborn about it. It’s a fascinating thought experiment: how our bodies process all of this, and how that leads two people to have different experiences of the same bottle.',
       },
+      { type: 'h', text: 'Pairing by grape, not by aroma' },
       {
         type: 'p',
         text: 'It’s also why food pairings for wine usually go by grape rather than by aromas. The core principles of wine (acid, sugar, tannin and body) matter more than any single note you smell. I just think aromas are fun, and they make every glass a little puzzle.',

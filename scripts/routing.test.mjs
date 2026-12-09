@@ -256,6 +256,81 @@ test('the 404 page is not indexed and has no canonical address', () => {
   }
 })
 
+// ---------- what search engines and AI search tools can read without running JavaScript ----------
+
+const structured = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph']
+const prerendered = (html) => html.match(/<main class="prerender">[\s\S]*?<\/main>/)[0]
+
+test('every written page carries its whole text in the HTML, not just a summary', () => {
+  for (const p of pages.filter((p) => p.post)) {
+    const main = prerendered(renderPage(template, p))
+    const paragraphs = p.post.body.filter((block) => block.type === 'p' && typeof block.text === 'string')
+    for (const block of paragraphs) {
+      const start = block.text.slice(0, 40).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      assert.ok(main.includes(start), `${p.path} is missing "${block.text.slice(0, 40)}"`)
+    }
+    assert.match(main, new RegExp(`<time datetime="${p.post.date}">|${p.post.period ?? '^$'}`), `${p.path} shows its date`)
+  }
+})
+
+test('a post body is escaped and only keeps http(s) links', () => {
+  const html = renderPage(template, {
+    ...page,
+    post: {
+      kind: 'post', date: '2026-11-02', tags: [],
+      body: [
+        { type: 'h', text: 'A <heading>' },
+        { type: 'p', text: ['See ', { text: 'this', href: 'javascript:alert(1)' }, ' and ', { text: 'that', href: 'https://example.com' }] },
+        { type: 'image', src: 'images/x.png', alt: 'An "x"' },
+      ],
+    },
+  })
+  const main = prerendered(html)
+  assert.match(main, /<h2>A &lt;heading&gt;<\/h2>/)
+  assert.match(main, /<a href="#">this<\/a>/)
+  assert.match(main, /<a href="https:\/\/example\.com">that<\/a>/)
+  assert.match(main, /<img src="https:\/\/arynlynn\.com\/images\/x\.png" alt="An &quot;x&quot;"/)
+  assert.match(main, /<time datetime="2026-11-02">November 2, 2026<\/time>/)
+})
+
+test('a tasting note is a wine review in the structured data, with its card in the HTML', () => {
+  const tasting = pages.find((p) => p.post?.kind === 'tasting' && p.post.wine?.rating !== undefined)
+  const html = renderPage(template, tasting)
+  const review = structured(html).find((node) => node['@type'] === 'Review')
+  assert.equal(review.itemReviewed.category, 'Wine')
+  assert.equal(review.reviewRating.ratingValue, tasting.post.wine.rating)
+  assert.equal(review.datePublished, tasting.post.date)
+  assert.equal(review.author['@id'], 'https://arynlynn.com/#aryn')
+  assert.match(prerendered(html), /<h2>Tasting card<\/h2>/)
+  assert.match(prerendered(html), new RegExp(`${tasting.post.wine.rating} out of 5`))
+})
+
+test('wine pages belong to Gen Z With A Glass in the structured data; other pages to arynlynn.com', () => {
+  const guide = structured(renderPage(template, pages.find((p) => p.post?.kind === 'guide')))
+  const sites = guide.filter((node) => node['@type'] === 'WebSite')
+  assert.deepEqual(sites.map((node) => node.name), ['Gen Z With A Glass'])
+  const post = guide.find((node) => node['@type'] === 'BlogPosting')
+  assert.equal(post.isPartOf['@id'], 'https://genzwithaglass.com/#site')
+  assert.ok(guide.some((node) => node['@type'] === 'Person'), 'still says who wrote it')
+  assert.equal(structured(renderPage(template, pages.find((p) => p.path === '/wine'))).at(-1)['@type'], 'Blog')
+  const project = structured(renderPage(template, pages.find((p) => p.post?.kind === 'project')))
+  assert.equal(project.find((node) => node['@type'] === 'WebSite').name, 'Aryn Davis')
+  assert.equal(project.at(-1)['@type'], 'CreativeWork')
+})
+
+test('a project page lists its role, audience and format', () => {
+  const project = pages.find((p) => p.post?.kind === 'project' && p.post.facts?.length)
+  assert.match(prerendered(renderPage(template, project)), /<dt>Role<\/dt><dd>/)
+})
+
+test('the sitemaps give each post the date it was written, and each section its newest post', () => {
+  const wine = wineSitemap(pages)
+  const newest = pages.filter((p) => p.path.startsWith('/wine/')).map((p) => p.lastmod).sort().at(-1)
+  assert.match(wine, new RegExp(`<loc>https://genzwithaglass\\.com/</loc><lastmod>${newest}</lastmod>`))
+  for (const p of pages.filter((p) => p.post)) assert.ok(p.lastmod, p.path)
+  assert.match(sitemap(pages), /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+})
+
 test('the sitemap lists every page and the static pages, and files go where Netlify serves them', () => {
   const pages = [{ path: '/' }, { path: '/portfolio' }, { path: '/wine' }, { path: '/wine/a-post' }]
   const xml = sitemap(pages)
