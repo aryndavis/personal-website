@@ -1,7 +1,7 @@
 // Post bodies are plain structured text. Nothing here is rendered as HTML.
 
-/** A piece of paragraph text: plain, a link (http/https only), italic, or code (a command, a file name). */
-export type Inline = string | { text: string; href: string } | { text: string; em: true } | { text: string; code: true }
+/** A piece of paragraph text: plain, a link (http/https only), italic, bold (for a key term or point), or code (a command, a file name). */
+export type Inline = string | { text: string; href: string } | { text: string; em: true } | { text: string; strong: true } | { text: string; code: true }
 
 export type Block =
   | { type: 'p'; text: string | Inline[] }

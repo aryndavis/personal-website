@@ -20,6 +20,7 @@ function InlineText({ text }: { text: string | Inline[] }) {
       )
     }
     if ('code' in part) return <code key={index}>{part.text}</code>
+    if ('strong' in part) return <strong key={index}>{part.text}</strong>
     return <em key={index}>{part.text}</em>
   })
 }

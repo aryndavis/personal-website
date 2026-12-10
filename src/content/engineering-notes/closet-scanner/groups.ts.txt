@@ -1,0 +1,9 @@
+const OUTER_LAYERS = ['jacket', 'coat', 'cardigan', 'vest']
+
+export const GROUPS: Group[] = [
+  { kind: 'top', category: 'top', labels: ['shirt, blouse', 'top, t-shirt, sweatshirt', 'sweater'], minArea: 0.008 },
+  { kind: 'jacket', category: 'jacket', labels: OUTER_LAYERS, minArea: 0.008 },
+  { kind: 'pants', category: 'bottom', labels: ['pants'], minArea: 0.008 },
+  { kind: 'shoes', category: 'shoes', labels: ['shoe'], minArea: 0.002 },
+  // …shorts, skirts, dresses and jumpsuits, hats, bags, scarves and belts
+]

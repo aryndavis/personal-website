@@ -1,0 +1,10 @@
+import onnx
+from onnxruntime.quantization import quantize_dynamic, QuantType
+
+quantize_dynamic(
+    'out/model.onnx',
+    'model_quantized.onnx',
+    weight_type=QuantType.QUInt8,
+    op_types_to_quantize=['MatMul', 'Gemm'],
+    extra_options={'DefaultTensorType': onnx.TensorProto.FLOAT},
+)

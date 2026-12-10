@@ -1,0 +1,1 @@
+pipeline('image-segmentation', 'sayeed99/segformer-b3-fashion', { device: 'wasm', dtype: 'q8' })
