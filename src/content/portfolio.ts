@@ -7,6 +7,53 @@ import type { Project, Track } from './types'
 // projects; `period` is shown instead of the date for work that spans time.
 export const projects: Project[] = [
   {
+    slug: 'shopaholic',
+    track: 'software',
+    title: 'Shopaholic',
+    date: '2026-12-10',
+    role: 'Design & engineering',
+    audience: 'Me and friends I invite',
+    format: 'React web app with an iPhone Shortcut',
+    summary: 'An invite-only wishlist that saves products straight from Safari and tells me when a price drops.',
+    tags: ['React', 'TypeScript', 'Postgres', 'iOS Shortcuts'],
+    cover: { src: 'images/portfolio/shopaholic-wishlist.jpg', alt: 'Shopaholic wishlist on a sunset background: liquid-gold arched cards for each item with its price, want level and labels like sold out, −15% and gift for Mom.' },
+    links: [
+      { label: 'Open Shopaholic (invite only) ↗', href: 'https://shopaholic.arynlynn.com' },
+      { label: 'Code on GitHub ↗', href: 'https://github.com/aryndavis/shopaholic' },
+    ],
+    body: [
+      { type: 'h', text: 'What it is' },
+      {
+        type: 'p',
+        text: 'Shopaholic is my wishlist for things I want from any store, plus gift ideas for the people in my life. I share a product page from Safari and it saves the name, price and photo. Sharing the same item again later records a new price, so I can see when something goes on sale or hits the price I said I’d pay.',
+      },
+      { type: 'image', src: 'images/portfolio/shopaholic-item.jpg', alt: 'A Shopaholic item page for a pair of jeans: the item in a large gold arch, with its price, when it was last checked, the want level, a note, a target price, and buttons to open it in the store or mark it bought.' },
+      { type: 'h', text: 'Features' },
+      {
+        type: 'list',
+        items: [
+          'Save from Safari’s Share menu with a ready-made Shortcut, or paste a link in the app',
+          'How much I want it (1 to 5), a note, a target price, and whether it’s for me or a gift for someone',
+          'Labels for price drops, a reached target price and sold-out items, plus a Bought tab',
+          'Prices in other currencies keep the store’s price and show an approximate dollar amount',
+          'Friends join by invite only, and anyone can download their data or delete their account',
+        ],
+      },
+      { type: 'h', text: 'How it’s built' },
+      {
+        type: 'list',
+        items: [
+          'Most big stores block servers from reading their pages (six of the seven I tested did), so prices come from the page already open in Safari instead of from scraping',
+          'Postgres on Neon with Row Level Security: wishlist queries run as a limited role, so the database itself only shows each person their own items, and tests check that',
+          'Sign-in with an emailed six-digit code through Resend; the Shortcut uses its own key that can be turned off anytime',
+          'Links the server does fetch are checked against server-side request forgery and DNS rebinding',
+          'React, TypeScript and Vite on Netlify, with Netlify Functions and Blobs for product photos',
+          'A sunset design in CSS and animated SVG, with liquid-gold arches, drifting lava blobs and a small orbiting solar system. The animations pause in the background, respect reduced-motion settings, and slide layers instead of repainting, so they stay smooth on phones',
+        ],
+      },
+    ],
+  },
+  {
     slug: 'aryns-closet',
     track: 'software',
     title: 'Aryn’s Closet',
