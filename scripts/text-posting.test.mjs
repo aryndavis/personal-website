@@ -131,6 +131,7 @@ const URL_ = 'https://arynlynn.com/api/sms'
 function setup(overrides = {}) {
   const data = new Map()
   const published = []
+  const attachments = new Map()
   let clock = Date.parse('2026-10-20T15:00:00Z')
   const deps = {
     authToken: 'secret-token',
@@ -147,11 +148,15 @@ function setup(overrides = {}) {
     readTextNotes: async () => published,
     publish: async (note) => void published.push(note),
     slugFor: (note) => `${note.wine.toLowerCase().replace(/\W+/g, '-')}-${note.vintage}`,
+    readAttachment: async (url) => {
+      if (!attachments.has(url)) throw new Error('404')
+      return attachments.get(url)
+    },
     now: () => new Date(clock),
     ...overrides,
   }
-  const send = async (body, { from = OWNER, sign = true, signature } = {}) => {
-    const params = { Body: body, From: from, To: '+15550000000', MessageSid: 'SM' + Math.random() }
+  const send = async (body, { from = OWNER, sign = true, signature, extra = {} } = {}) => {
+    const params = { Body: body, From: from, To: '+15550000000', MessageSid: 'SM' + Math.random(), AccountSid: 'AC1', ...extra }
     const headers = { 'content-type': 'application/x-www-form-urlencoded' }
     if (sign) headers['x-twilio-signature'] = signature ?? (await twilioSignature('secret-token', URL_, params))
     const response = await handleSms(new Request(URL_, { method: 'POST', headers, body: new URLSearchParams(params) }), deps)
@@ -163,7 +168,7 @@ function setup(overrides = {}) {
   // The code from the last preview, as the real phone would see it.
   let code = null
   const yes = (word = 'YES') => send(`${word} ${code}`)
-  return { send, yes, published, data, advance: (ms) => (clock += ms), code: () => code }
+  return { send, yes, published, data, attachments, advance: (ms) => (clock += ms), code: () => code }
 }
 
 test('the preview shows a half rating as a half heart', async () => {
@@ -583,4 +588,62 @@ test('codes are 4 digits and vary', async () => {
   const codes = Array.from({ length: 200 }, newCode)
   assert.ok(codes.every((c) => /^\d{4}$/.test(c)))
   assert.ok(new Set(codes).size > 150)
+})
+
+// ---------- long texts the phone sent as picture messages ----------
+
+const MEDIA = 'https://api.twilio.com/2010-04-01/Accounts/AC1/Messages/MM1/Media/ME1'
+const longNotes = 'So good. '.repeat(250).trim()
+
+test('a long note sent as a picture message is read from its text attachment', async () => {
+  const { send, attachments } = setup()
+  attachments.set(MEDIA, `wine: Silver Reserve, Chardonnay, 2023\nrating: 4\nnotes: ${longNotes}`)
+  const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })
+  assert.match(reply, /^Preview: Silver Reserve 2023 \(Chardonnay\)/)
+  assert.match(reply, new RegExp(`notes: ${longNotes.length} characters`))
+})
+
+test('long notes can also come as their own picture message, as an edit', async () => {
+  const { send, attachments } = setup()
+  await send('wine: Silver Reserve, Chardonnay, 2023')
+  attachments.set(MEDIA, `notes: ${longNotes}`)
+  const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain; charset=utf-8' } })
+  assert.match(reply, /^Updated preview/)
+})
+
+test('attachments are only fetched from Twilio', async () => {
+  const { send, attachments } = setup()
+  const elsewhere = 'https://evil.example/note.txt'
+  attachments.set(elsewhere, 'wine: X, Gamay, 2020')
+  const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: elsewhere, MediaContentType0: 'text/plain' } })
+  assert.match(reply, /picture but no text/)
+})
+
+test('a picture message that cannot be opened, a photo, and an empty text each get a plain answer', async () => {
+  const { send } = setup()
+  assert.match((await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })).reply, /couldn’t open it.*&quot;notes:&quot;/)
+  assert.match((await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'image/jpeg' } })).reply, /picture but no text/)
+  assert.match((await send('   ')).reply, /came through empty/)
+})
+
+test('an over-long plain text says to send the notes on their own', async () => {
+  const { send } = setup()
+  const { reply } = await send(`wine: X, Gamay, 2020\nnotes: ${'a'.repeat(1700)}`)
+  assert.match(reply, /over 1600 characters\)\. Send it without the notes, then text the notes on their own/)
+})
+
+test('the daily text limit is checked before any attachment is downloaded', async () => {
+  let downloads = 0
+  const { send, data } = setup({ readAttachment: async () => void downloads++ ?? '' })
+  data.set('texts/2026-10-20', 60)
+  const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })
+  assert.equal(reply, null)
+  assert.equal(downloads, 0)
+})
+
+test('notes over the 4,000-character cap are called notes in the reply', async () => {
+  const { send, attachments } = setup()
+  attachments.set(MEDIA, `wine: X, Gamay, 2020\nnotes: ${'a'.repeat(4500)}`)
+  const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })
+  assert.equal(reply, 'The notes are too long (over 4000 characters).')
 })

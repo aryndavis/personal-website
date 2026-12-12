@@ -178,8 +178,8 @@ function readField(field: Field, label: string, value: string, today: string): {
  * Reads a texted tasting note. `today` (YYYY-MM-DD) becomes the post date.
  * The text must start with "wine" ("wine: Name, Grape, 2022" or "wine Name, Grape, 2022").
  */
-export function parseTextNote(text: string, today: string): ParseResult {
-  if (text.length > MAX_TEXT_LENGTH) return TOO_LONG
+export function parseTextNote(text: string, today: string, maxLength = MAX_TEXT_LENGTH): ParseResult {
+  if (text.length > maxLength) return tooLong(maxLength)
   const lines = splitLines(text)
   while (lines.length && !lines[0].trim()) lines.shift()
 
@@ -198,7 +198,10 @@ export function parseTextNote(text: string, today: string): ParseResult {
   return readLines(note, lines, today, LABELS)
 }
 
-const TOO_LONG: ParseResult = { ok: false, error: `That’s too long (over ${MAX_TEXT_LENGTH} characters). Trim the notes and try again.` }
+const tooLong = (maxLength: number): ParseResult => ({
+  ok: false,
+  error: `That’s too long (over ${maxLength} characters). Send it without the notes, then text the notes on their own, starting with "notes:".`,
+})
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
 const isNotesLabel = (label: string) => key(label) === 'notes' || key(label) === 'thoughts'
 const EDIT_FIELDS = { ...LABELS, ...EDIT_LABELS }
@@ -219,8 +222,8 @@ export function isEditText(text: string): boolean {
  * Applies an edit to a waiting note: each "label: value" line replaces that field, and a label
  * left blank ("price:") removes it. Returns the edited copy; the original is untouched.
  */
-export function editTextNote(note: TastingNote, text: string, today: string): ParseResult {
-  if (text.length > MAX_TEXT_LENGTH) return TOO_LONG
+export function editTextNote(note: TastingNote, text: string, today: string, maxLength = MAX_TEXT_LENGTH): ParseResult {
+  if (text.length > maxLength) return tooLong(maxLength)
   return readLines({ ...note }, splitLines(text), today, EDIT_FIELDS)
 }
 
@@ -257,7 +260,7 @@ function readLines(note: Record<string, unknown>, lines: string[], today: string
   for (const [field, value] of Object.entries(note)) {
     const limit = LIMITS[field as Field] ?? DEFAULT_LIMIT
     const length = Array.isArray(value) ? value.join(', ').length : String(value).length
-    if (length > limit) return { ok: false, error: `${field} is too long (over ${limit} characters).` }
+    if (length > limit) return { ok: false, error: `${field === 'thoughts' ? 'The notes' : field} ${field === 'thoughts' ? 'are' : 'is'} too long (over ${limit} characters).` }
   }
   return { ok: true, note: note as unknown as TastingNote }
 }
