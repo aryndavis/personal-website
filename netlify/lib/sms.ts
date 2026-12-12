@@ -3,8 +3,9 @@
 // 1. Only Twilio-signed requests from the owner's phone number get through; everything else gets no reply.
 // 2. "wine: …" is parsed and a preview is texted back. Nothing is published yet.
 // 3. Texting just the lines to change ("price: $$") edits the waiting note and sends a new preview.
-// 4. "YES" publishes the waiting note (a commit to the site's repo); "NO" throws it away.
-//    The preview only ever goes to the owner's real phone, so a spoofed sender can't confirm a post.
+// 4. "YES" plus the preview's 4-digit code publishes the waiting note (a commit to the site's repo); "NO" throws
+//    it away. The preview, and so the code, only ever goes to the owner's real phone, so someone faking the
+//    owner's number can't confirm a post blindly. Three wrong codes discard the preview, so it can't be guessed.
 import { guessStyle, type TastingNote } from '../../src/content/tastingNotes.ts'
 import { TEXT_TEMPLATE, editTextNote, isEditText, isTextNote, parseTextNote } from '../../src/content/textNote.ts'
 import { isFromTwilio, twiml } from './twilio.ts'
@@ -44,6 +45,23 @@ const PENDING_MINUTES = 60
 const MAX_TEXTS_PER_DAY = 60
 const MAX_POSTS_PER_DAY = 10
 const MAX_REQUEST_BYTES = 16_000
+const MAX_WRONG_CODES = 3
+
+/** A random 4-digit code for a preview, e.g. "0427". */
+export function newCode(): string {
+  // Rejection sampling, so every code is equally likely.
+  const buf = new Uint16Array(1)
+  do crypto.getRandomValues(buf)
+  while (buf[0] >= 60_000)
+  return String(buf[0] % 10_000).padStart(4, '0')
+}
+
+/** Compares two codes without returning early, so timing doesn't hint at how many digits matched. */
+function sameCode(a: string, b: string): boolean {
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+  return diff === 0
+}
 
 const normalizeNumber = (number: string) => number.replace(/[^\d+]/g, '')
 
@@ -52,7 +70,7 @@ export function dateIn(timeZone: string, date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
-export function preview(note: TastingNote, heading = 'Preview'): string {
+export function preview(note: TastingNote, code: string, heading = 'Preview'): string {
   const style = note.style ?? guessStyle(note.wine, note.grape)
   const facts = [
     style && `${style}${note.style ? '' : ' (guessed)'}`,
@@ -68,20 +86,21 @@ export function preview(note: TastingNote, heading = 'Preview'): string {
     flavors ? `flavors: ${flavors}` : '',
     note.pairedWith ? `paired with: ${note.pairedWith}` : '',
     note.thoughts ? `notes: ${note.thoughts.length} characters` : '',
-    'Reply YES to post or NO to discard. To change something, text just that line, like "price: $$".',
+    `Reply YES ${code} to post or NO to discard. To change something, text just that line, like "price: $$".`,
   ]
   return lines.filter(Boolean).join('\n')
 }
 
 /**
- * A note waiting for YES. `id` stays the same through edits; `posting` is set while YES publishes it.
- * (Older entries have no id, so their start time stands in.)
+ * A note waiting for YES. `id` and `code` stay the same through edits; `posting` is set while YES publishes it;
+ * `wrong` counts wrong codes. (Older entries have no id, so their start time stands in, and no code until one is
+ * sent with a new preview.)
  */
-type Pending = { note: TastingNote; at: number; id: string; posting?: boolean }
+type Pending = { note: TastingNote; at: number; id: string; code?: string; wrong?: number; posting?: boolean }
 
 /** The note waiting for YES, or null if there isn't one (or it expired). */
 async function waitingNote(deps: SmsDeps): Promise<Pending | null> {
-  const pending = (await deps.store.get(PENDING)) as { note: unknown; at: number; id?: string; posting?: boolean } | null
+  const pending = (await deps.store.get(PENDING)) as { note: unknown; at: number; id?: string; code?: string; wrong?: number; posting?: boolean } | null
   if (!pending || deps.now().getTime() - pending.at > PENDING_MINUTES * 60_000 || !isTextNote(pending.note)) {
     if (pending) await deps.store.delete(PENDING)
     return null
@@ -139,12 +158,29 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     return twiml('Discarded. Nothing was posted.')
   }
 
-  if (command === 'yes' || command === 'y') {
+  const yes = command.match(/^(?:yes|y)[,:]?(?:\s+(\S+))?$/)
+  if (yes) {
     const pending = await waitingNote(deps)
     if (!pending) return twiml(NOTHING_WAITING)
+    // Saved before codes existed: send the preview again, now with a code.
+    if (!pending.code) {
+      const code = newCode()
+      await deps.store.set(PENDING, { ...pending, code, wrong: 0 })
+      return twiml(preview(pending.note, code, 'Confirm with the code'))
+    }
+    if (!yes[1]) return twiml('Reply YES with the code from the preview, like "YES 1234".')
+    if (!sameCode(yes[1], pending.code)) {
+      const wrong = (pending.wrong ?? 0) + 1
+      if (wrong >= MAX_WRONG_CODES) {
+        await deps.store.delete(PENDING)
+        return twiml(`That code didn’t match ${MAX_WRONG_CODES} times, so the preview was discarded and nothing was posted. Text the note again to start over.`)
+      }
+      await deps.store.set(PENDING, { ...pending, wrong })
+      return twiml('That code doesn’t match the preview. Your preview is still saved; check the code and try again.')
+    }
     const { note } = pending
     if (Number((await deps.store.get(`posts/${today}`)) ?? 0) >= MAX_POSTS_PER_DAY) {
-      return twiml(`That’s ${MAX_POSTS_PER_DAY} posts today, the daily limit. Your preview is saved; reply YES tomorrow.`)
+      return twiml(`That’s ${MAX_POSTS_PER_DAY} posts today, the daily limit. Your preview is saved; reply YES ${pending.code} tomorrow.`)
     }
     let slug: string
     try {
@@ -162,7 +198,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     } catch (error) {
       console.error('publish failed', error)
       await deps.store.set(PENDING, { ...pending, posting: false }).catch(() => {})
-      return twiml('I couldn’t post that just now. Your preview is still saved, so reply YES to try again.')
+      return twiml(`I couldn’t post that just now. Your preview is still saved, so reply YES ${pending.code} to try again.`)
     }
     // It's posted. Bookkeeping failures after this point must not make it look unposted (a second YES
     // would post it twice), so they're logged and the reply still says it worked.
@@ -183,8 +219,9 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     const result = parseTextNote(body, today)
     // A failed new note leaves a waiting preview alone; say so, since "wine:" may have been meant as an edit.
     if (!result.ok) return twiml(waiting && !waiting.posting ? `${result.error} Your waiting preview is unchanged (use "name:" to rename it).` : result.error)
-    await deps.store.set(PENDING, { note: result.note, at: deps.now().getTime(), id: newId(deps) })
-    return twiml(preview(result.note, waiting && !waiting.posting ? 'New preview (replaces the last one)' : 'Preview'))
+    const code = newCode()
+    await deps.store.set(PENDING, { note: result.note, at: deps.now().getTime(), id: newId(deps), code, wrong: 0 })
+    return twiml(preview(result.note, code, waiting && !waiting.posting ? 'New preview (replaces the last one)' : 'Preview'))
   }
 
   if (isEditText(body)) {
@@ -195,8 +232,9 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     const result = editTextNote(pending.note, body, today)
     if (!result.ok) return twiml(`${result.error} Your preview is unchanged.`)
     // Editing restarts the hour, so a long back-and-forth doesn't expire mid-edit.
-    await deps.store.set(PENDING, { note: result.note, at: deps.now().getTime(), id: pending.id })
-    return twiml(preview(result.note, 'Updated preview'))
+    const code = pending.code ?? newCode()
+    await deps.store.set(PENDING, { ...pending, note: result.note, at: deps.now().getTime(), code })
+    return twiml(preview(result.note, code, 'Updated preview'))
   }
 
   return twiml('Start a tasting note with "wine: Name, Grape, Year". Text "wine help" for the template.')

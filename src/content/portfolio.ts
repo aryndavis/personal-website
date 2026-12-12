@@ -161,7 +161,7 @@ export const projects: Project[] = [
           'A WebGL liquid-chrome background that pauses when the tab is hidden and respects reduced motion',
           'Draggable pixel windows, keyboard accessible, with a link for every post',
           'Education posts sync from Substack: the HTML is converted into typed content and never rendered directly',
-          'Wine tasting notes can be posted by text message through a Netlify Function that checks Twilio signatures, accepts only my number, and waits for a YES before publishing',
+          'Wine tasting notes can be posted by text message through a Netlify Function that checks Twilio signatures, accepts only my number, and waits for a YES with a one-time code before publishing',
           'A strict Content Security Policy with no third-party scripts, fonts or images',
         ],
       },

@@ -156,9 +156,14 @@ function setup(overrides = {}) {
     if (sign) headers['x-twilio-signature'] = signature ?? (await twilioSignature('secret-token', URL_, params))
     const response = await handleSms(new Request(URL_, { method: 'POST', headers, body: new URLSearchParams(params) }), deps)
     const xml = await response.text()
-    return { status: response.status, reply: xml.match(/<Message>([\s\S]*)<\/Message>/)?.[1] ?? null }
+    const reply = xml.match(/<Message>([\s\S]*)<\/Message>/)?.[1] ?? null
+    code = reply?.match(/Reply YES (\d{4})/)?.[1] ?? code
+    return { status: response.status, reply }
   }
-  return { send, published, data, advance: (ms) => (clock += ms) }
+  // The code from the last preview, as the real phone would see it.
+  let code = null
+  const yes = (word = 'YES') => send(`${word} ${code}`)
+  return { send, yes, published, data, advance: (ms) => (clock += ms), code: () => code }
 }
 
 test('the preview shows a half rating as a half heart', async () => {
@@ -168,33 +173,33 @@ test('the preview shows a half rating as a half heart', async () => {
 })
 
 test('preview, then YES publishes and replies with the link', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   const first = await send('wine: Sample Gamay, Gamay, 2023\nrating: 4\nbuy again: yes')
   assert.equal(first.status, 200)
   assert.match(first.reply, /Preview: Sample Gamay 2023 \(Gamay\)/)
   assert.match(first.reply, /red \(guessed\) · ♥♥♥♥♡ · buy again: yes/)
-  assert.match(first.reply, /Reply YES to post/)
+  assert.match(first.reply, /Reply YES \d{4} to post/)
   assert.equal(published.length, 0, 'nothing is published before YES')
 
-  const yes = await send('Yes!')
-  assert.match(yes.reply, /Posted! .*https:\/\/genzwithaglass\.com\/sample-gamay-2023/)
+  const posted = await yes()
+  assert.match(posted.reply, /Posted! .*https:\/\/genzwithaglass\.com\/sample-gamay-2023/)
   assert.equal(published.length, 1)
   assert.equal(published[0].date, '2026-10-20')
 
-  const again = await send('YES')
+  const again = await yes()
   assert.match(again.reply, /nothing waiting/, 'a note is only published once')
   assert.equal(published.length, 1)
 })
 
 test('NO discards; previews expire after an hour', async () => {
-  const { send, published, advance } = setup()
+  const { send, yes, published, advance } = setup()
   await send('wine: A, Gamay, 2023')
   assert.match((await send('no')).reply, /Discarded/)
-  assert.match((await send('yes')).reply, /nothing waiting/)
+  assert.match((await yes()).reply, /nothing waiting/)
 
   await send('wine: B, Gamay, 2023')
   advance(61 * 60_000)
-  assert.match((await send('yes')).reply, /nothing waiting/)
+  assert.match((await yes()).reply, /nothing waiting/)
   assert.equal(published.length, 0)
 })
 
@@ -211,9 +216,9 @@ test('unsigned, forged or other-number texts never post', async () => {
 })
 
 test('a spoofed sender cannot confirm: YES needs a preview, which only goes to the real phone', async () => {
-  const { send, published } = setup()
+  const { yes, published } = setup()
   // Even if someone fakes the owner's number, they never see the preview, and YES with nothing waiting does nothing.
-  assert.match((await send('yes')).reply, /nothing waiting/)
+  assert.match((await yes()).reply, /nothing waiting/)
   assert.equal(published.length, 0)
 })
 
@@ -234,7 +239,7 @@ test('XML in a text is escaped in the reply', async () => {
 test('a failed publish keeps the preview so YES can be retried', async () => {
   let fail = true
   const published = []
-  const { send } = setup({
+  const { send, yes } = setup({
     publish: async (note) => {
       if (fail) throw new Error('GitHub down')
       published.push(note)
@@ -244,24 +249,24 @@ test('a failed publish keeps the preview so YES can be retried', async () => {
   const original = console.error
   console.error = () => {}
   try {
-    assert.match((await send('yes')).reply, /couldn’t post/)
+    assert.match((await yes()).reply, /couldn’t post/)
   } finally {
     console.error = original
   }
   fail = false
-  assert.match((await send('yes')).reply, /Posted!/)
+  assert.match((await yes()).reply, /Posted!/)
   assert.equal(published.length, 1)
 })
 
 test('daily limits', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   for (let i = 0; i < 10; i++) {
     await send(`wine: W${i}, Gamay, 2023`)
-    await send('yes')
+    await yes()
   }
   assert.equal(published.length, 10)
   await send('wine: Eleven, Gamay, 2023')
-  assert.match((await send('yes')).reply, /daily limit/)
+  assert.match((await yes()).reply, /daily limit/)
   assert.equal(published.length, 10)
 })
 
@@ -311,7 +316,7 @@ test('if the preview cannot be saved, nothing is waiting for YES', async () => {
 test('a note that posted is never posted twice, even if clearing its preview failed', async () => {
   // Arrange: storage works until the preview is cleared after posting
   const store = failingStore([])
-  const { send, published } = setup({ store })
+  const { send, yes, published } = setup({ store })
   await send('wine: Once Only, Gamay, 2023')
   const originalDelete = store.delete
   store.delete = async () => {
@@ -319,9 +324,9 @@ test('a note that posted is never posted twice, even if clearing its preview fai
   }
 
   // Act: YES posts it (cleanup fails quietly), then a second YES
-  const first = await quietly(() => send('yes'))
+  const first = await quietly(() => yes())
   store.delete = originalDelete
-  const second = await send('yes')
+  const second = await yes()
 
   // Assert
   assert.match(first.reply, /Posted!/)
@@ -331,16 +336,16 @@ test('a note that posted is never posted twice, even if clearing its preview fai
 
 test('if the published notes cannot be read, nothing posts and the preview is kept', async () => {
   let readsFail = true
-  const { send, published } = setup({
+  const { send, yes, published } = setup({
     readTextNotes: async () => {
       if (readsFail) throw new Error('GitHub read failed (502)')
       return published
     },
   })
   await send('wine: A, Gamay, 2023')
-  assert.match((await quietly(() => send('yes'))).reply, /couldn’t post/)
+  assert.match((await quietly(() => yes())).reply, /couldn’t post/)
   readsFail = false
-  assert.match((await send('yes')).reply, /Posted!/)
+  assert.match((await yes()).reply, /Posted!/)
   assert.equal(published.length, 1)
 })
 
@@ -367,7 +372,7 @@ test('"not sure" is a fine answer for price: the price is left off', () => {
 // ---------- editing a waiting preview ----------
 
 test('texting a line edits the waiting preview, and YES posts the edited note', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   await send('wine: Sample Gamay, Gamay, 2023\nprice: $$\nrating: 4\nflavors: cherry')
   const edited = await send('rating: 4.5\nflavors: cherry, violet')
   assert.match(edited.reply, /^Updated preview: Sample Gamay 2023 \(Gamay\)/)
@@ -378,7 +383,7 @@ test('texting a line edits the waiting preview, and YES posts the edited note', 
   await send('price: not sure')
   await send('notes:\nBetter the second day.')
   await send('Name: Sample Gamay Vieilles Vignes\nyear: 2022')
-  await send('yes')
+  await yes()
   assert.deepEqual(published, [
     {
       wine: 'Sample Gamay Vieilles Vignes',
@@ -393,26 +398,26 @@ test('texting a line edits the waiting preview, and YES posts the edited note', 
 })
 
 test('a blank label clears that field; wine, grape and year cannot be cleared', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   await send('wine: A, Gamay, 2023\nverdict: Fine.\nrating: 3')
   assert.doesNotMatch((await send('verdict:')).reply, /Fine/)
   assert.match((await send('grape:')).reply, /grape can’t be blank\. Your preview is unchanged\./)
-  await send('yes')
+  await yes()
   assert.deepEqual(published, [{ wine: 'A', grape: 'Gamay', vintage: '2023', date: TODAY, rating: 3 }])
 })
 
 test('a bad edit is explained and leaves the preview as it was', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   await send('wine: A, Gamay, 2023\nrating: 4')
   assert.match((await send('rating: 9')).reply, /from 1 to 5.*Your preview is unchanged/)
   assert.match((await send('year: 2099')).reply, /vintage/)
-  await send('yes')
+  await yes()
   assert.equal(published[0].rating, 4)
   assert.equal(published[0].vintage, '2023')
 })
 
 test('edits need a waiting preview; editing restarts the hour', async () => {
-  const { send, published, advance } = setup()
+  const { send, yes, published, advance } = setup()
   assert.match((await send('price: $$')).reply, /nothing waiting/)
   assert.match((await send('hello: there')).reply, /Start a tasting note/, 'an unknown label with nothing waiting is just an unknown text')
 
@@ -420,7 +425,7 @@ test('edits need a waiting preview; editing restarts the hour', async () => {
   advance(50 * 60_000)
   await send('rating: 4')
   advance(50 * 60_000)
-  assert.match((await send('yes')).reply, /Posted!/)
+  assert.match((await yes()).reply, /Posted!/)
   assert.equal(published[0].rating, 4)
 
   await send('wine: B, Gamay, 2023')
@@ -429,10 +434,10 @@ test('edits need a waiting preview; editing restarts the hour', async () => {
 })
 
 test('a new "wine:" text replaces the waiting preview instead of editing it', async () => {
-  const { send, published } = setup()
+  const { send, yes, published } = setup()
   await send('wine: A, Gamay, 2023\nrating: 4')
   await send('wine: B, Pinot Noir, 2021')
-  await send('yes')
+  await yes()
   assert.deepEqual(published, [{ wine: 'B', grape: 'Pinot Noir', vintage: '2021', date: TODAY }])
 })
 
@@ -470,30 +475,30 @@ test('an edit sent while YES is posting, or after, cannot bring the note back', 
     await new Promise((resolve) => (release = resolve))
     published.push(note)
   }
-  const { send } = setup({ publish, readTextNotes: async () => published })
+  const { send, yes } = setup({ publish, readTextNotes: async () => published })
   await send('wine: A, Gamay, 2023')
-  const posting = send('yes')
+  const posting = yes()
   while (!release) await new Promise((resolve) => setTimeout(resolve, 1))
   assert.match((await send('rating: 5')).reply, /already being posted/)
   release()
   assert.match((await posting).reply, /Posted!/)
   assert.match((await send('rating: 5')).reply, /nothing waiting/)
-  assert.match((await send('yes')).reply, /nothing waiting/)
+  assert.match((await yes()).reply, /nothing waiting/)
   assert.equal(published.length, 1)
 })
 
 test('if clearing the preview fails after posting, an edit is turned away and YES does not repost', async () => {
   const store = failingStore([])
-  const { send, published } = setup({ store })
+  const { send, yes, published } = setup({ store })
   await send('wine: Once Only, Gamay, 2023')
   const originalDelete = store.delete
   store.delete = async () => {
     throw new Error('blob store delete failed')
   }
-  await quietly(() => send('yes'))
+  await quietly(() => yes())
   store.delete = originalDelete
   assert.match((await send('rating: 5')).reply, /already being posted/)
-  assert.match((await send('yes')).reply, /already posted/)
+  assert.match((await yes()).reply, /already posted/)
   assert.equal(published.length, 1)
 })
 
@@ -507,4 +512,64 @@ test('stored notes can carry pairing ideas, checked for shape', () => {
   assert.ok(!isTextNote({ ...base, pairingIdeas: [{ food: 'popcorn' }] }))
   assert.ok(!isTextNote({ ...base, pairingIdeas: [{ food: 'popcorn', why: 'x', extra: 1 }] }))
   assert.ok(!isTextNote({ ...base, pairingIdeas: 'popcorn' }))
+})
+
+// ---------- confirmation code (#49) ----------
+
+test('YES needs the preview’s code: no code or a wrong code keeps the preview, the right one posts', async () => {
+  const { send, yes, published, code } = setup()
+  await send('wine: Coded, Gamay, 2023')
+  assert.match(code(), /^\d{4}$/)
+  assert.match((await send('yes')).reply, /with the code from the preview/)
+  const wrong = code() === '0000' ? '1111' : '0000'
+  assert.match((await send(`YES ${wrong}`)).reply, /doesn’t match/)
+  assert.equal(published.length, 0)
+  assert.match((await yes()).reply, /Posted!/)
+  assert.equal(published.length, 1)
+})
+
+test('a spoofed sender guessing blindly: three wrong codes discard the preview', async () => {
+  const { send, yes, published, code } = setup()
+  await send('wine: Guessed, Gamay, 2023')
+  const wrong = code() === '0000' ? '1111' : '0000'
+  await send(`yes ${wrong}`)
+  await send(`yes ${wrong}`)
+  assert.match((await send(`yes ${wrong}`)).reply, /discarded/)
+  assert.match((await yes()).reply, /nothing waiting/, 'even the right code is too late')
+  assert.equal(published.length, 0)
+})
+
+test('the code works with "y", a comma or a trailing period, and lasts through edits', async () => {
+  const { send, published, code } = setup()
+  await send('wine: Kept, Gamay, 2023')
+  const first = code()
+  assert.match((await send('price: $$')).reply, new RegExp(`Updated preview[\\s\\S]*Reply YES ${first}`))
+  assert.match((await send(`Yes, ${first}.`)).reply, /Posted!/)
+  assert.equal(published.length, 1)
+  await send('wine: Another, Gamay, 2023')
+  assert.match((await send(`y ${code()}`)).reply, /Posted!/)
+})
+
+test('the code expires with the preview', async () => {
+  const { send, yes, published, advance } = setup()
+  await send('wine: Late, Gamay, 2023')
+  advance(61 * 60_000)
+  assert.match((await yes()).reply, /nothing waiting/)
+  assert.equal(published.length, 0)
+})
+
+test('a preview saved before codes existed gets a code before it can post', async () => {
+  const { send, yes, published, data } = setup()
+  data.set('pending', { note: { wine: 'Old', grape: 'Gamay', vintage: '2023', date: TODAY }, at: Date.parse('2026-10-20T15:00:00Z'), id: 'old' })
+  const resent = await send('yes')
+  assert.match(resent.reply, /Confirm with the code: Old 2023[\s\S]*Reply YES \d{4}/)
+  assert.equal(published.length, 0)
+  assert.match((await yes()).reply, /Posted!/)
+})
+
+test('codes are 4 digits and vary', async () => {
+  const { newCode } = await import('../netlify/lib/sms.ts')
+  const codes = Array.from({ length: 200 }, newCode)
+  assert.ok(codes.every((c) => /^\d{4}$/.test(c)))
+  assert.ok(new Set(codes).size > 150)
 })

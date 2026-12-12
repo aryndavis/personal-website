@@ -174,7 +174,7 @@ export const engineeringNotes: Entry[] = [
           'I text a note to my Twilio number.',
           'Twilio sends it to a Netlify Function.',
           'The function checks the text is really from me, saves it, and texts back a preview.',
-          'I reply YES, and the function commits the note to GitHub.',
+          'I reply YES with the code from the preview, and the function commits the note to GitHub.',
           'Netlify sees the commit and rebuilds the site, with the new post on it.',
         ],
       },
@@ -261,19 +261,20 @@ export const engineeringNotes: Entry[] = [
       { type: 'h', text: 'Step 5: Preview before anything publishes' },
       {
         type: 'p',
-        text: 'I didn’t want a typo to go straight to the site, so nothing publishes on the first text. The function saves the note for an hour and texts back a preview. Replying YES publishes it, and NO throws it away.',
+        text: 'I didn’t want a typo to go straight to the site, so nothing publishes on the first text. The function saves the note for an hour and texts back a preview. Replying YES with the 4-digit code from the preview publishes it, and NO throws it away.',
       },
       {
         type: 'p',
         text: ['To hold the note between texts, I used Netlify Blobs, a small key-value store that comes with Netlify. It’s the same ', c('store'), ' from step 4:'],
       },
       { type: 'code', label: 'TypeScript', text: textPreview },
-      { type: 'p', text: 'Two details I’m glad I thought about:' },
+      { type: 'p', text: 'Three details I’m glad I thought about:' },
       {
         type: 'list',
         items: [
           'The preview only ever goes to my own number, so nobody else ever sees what’s waiting to post.',
           'The preview is deleted only after publishing works. If GitHub has a hiccup, the preview is still there, and I can just reply YES again.',
+          'Each preview has a random 4-digit code, and only a YES with that code publishes. Faking a phone number is hard but not impossible, and someone who faked mine still wouldn’t see the code. Three wrong codes throw the preview away, so nobody can guess it by trying every number.',
         ],
       },
       {
@@ -343,7 +344,7 @@ export const engineeringNotes: Entry[] = [
           ['Texting ', c('wine help'), ', which should send back the format.'],
           ['Sending a broken note, like ', c('wine: Just a name'), ', which should get a helpful error.'],
           'A full note, replying NO, which should be discarded.',
-          'A real note, replying YES.',
+          'A real note, replying YES with its code.',
         ],
       },
       { type: 'p', text: ['The first time ', c('wine help'), ' texted me back, I was genuinely so excited!'] },
