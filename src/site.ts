@@ -105,8 +105,8 @@ export const publicUrl = (path: string) =>
 export const portfolioTracks: Record<Track, { path: string; label: string; file: string; blurb: string }> = {
   curriculum: {
     path: '/portfolio/curriculum',
-    label: 'Instructional design',
-    file: 'instructional.exe',
+    label: 'Curriculum design',
+    file: 'curriculum.exe',
     blurb: 'Courses, clubs and classes I’ve designed and taught, from middle school coding clubs to adult cohorts, plus analysis of learning platforms.',
   },
   software: {

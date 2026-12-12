@@ -741,16 +741,14 @@ button.pixel-button:active {
 
 /* Shrink page titles to fit their column, so a long word like BOOKSHELF never breaks mid-word.
    --title-ems fits the longest single word plus its file extension: 5.8em for PORTFOLIO.exe,
-   and long-title pages (INSTRUCTIONAL.exe) set more. */
+   and long-title pages (CURRICULUM.exe) set more. */
 .page-hero .mega {
   --title-ems: 5.8;
-  --title-min: 3.4rem;
-  font-size: min(clamp(var(--title-min), 10.5vw, 9.5rem), (100cqi - var(--hero-side) - 40px) / var(--title-ems));
+  font-size: min(clamp(3.4rem, 10.5vw, 9.5rem), (100cqi - var(--hero-side) - 40px) / var(--title-ems));
 }
 
 .page-hero .mega.long-title {
-  --title-ems: 8.4;
-  --title-min: 2rem;
+  --title-ems: 7;
 }
 
 .page-path {
@@ -1340,7 +1338,7 @@ button.pixel-button:active {
   }
 
   .page-hero .mega {
-    font-size: min(clamp(var(--title-min), 10.5vw, 9.5rem), 100cqi / var(--title-ems));
+    font-size: min(clamp(3.4rem, 10.5vw, 9.5rem), 100cqi / var(--title-ems));
   }
 
   .home-hero > *,

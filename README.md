@@ -10,9 +10,9 @@ Taken from the production build at 1280×800. Update them whenever a page's look
 
 | Home (about me) | Portfolio |
 | --- | --- |
-| ![Home page](docs/screenshots/home.jpg) | ![Portfolio: a folder for instructional design and one for software engineering](docs/screenshots/portfolio.jpg) |
+| ![Home page](docs/screenshots/home.jpg) | ![Portfolio: a folder for curriculum design and one for software engineering](docs/screenshots/portfolio.jpg) |
 | **Portfolio: curriculum design** | **Portfolio: software engineering** |
-| ![Instructional design case studies](docs/screenshots/portfolio-curriculum.jpg) | ![Software engineering projects](docs/screenshots/portfolio-software.jpg) |
+| ![Curriculum design case studies](docs/screenshots/portfolio-curriculum.jpg) | ![Software engineering projects](docs/screenshots/portfolio-software.jpg) |
 | **Education blog** | **Gen Z With A Glass (wine blog)** |
 | ![Education blog](docs/screenshots/education.jpg) | ![Gen Z With A Glass wine rack](docs/screenshots/wine.jpg) |
 | **Bookshelf** | **Engineering notes** |
