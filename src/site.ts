@@ -9,7 +9,6 @@ export const site = {
   roles: ['Software engineer', 'Instructional designer', 'Educator'],
   /** After the name in the home page's title (keep in step with index.html). */
   tagline: 'Software Engineer & Instructional Designer',
-  status: 'Open to instructional design and creative technologist roles',
   // Forwards to my personal inbox (email forwarding on the domain), so the real address stays private.
   email: 'hello@arynlynn.com',
   linkedin: 'https://www.linkedin.com/in/aryn-davis',

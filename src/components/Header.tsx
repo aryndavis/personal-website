@@ -17,9 +17,6 @@ export default function Header({ route }: { route: string }) {
       </a>
       <div className="header-col header-status">
         <span>{site.roles.join(' / ')}</span>
-        <span className="status-line">
-          <span className="status-dot" aria-hidden="true" /> {site.status}
-        </span>
       </div>
       <nav className="header-col" aria-label="Main">
         {link('/', 'About me')}

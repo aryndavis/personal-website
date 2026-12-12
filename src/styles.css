@@ -185,24 +185,6 @@ main {
   content: '▸ ';
 }
 
-.status-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--mint);
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  background: var(--mint);
-  animation: blink 1.2s steps(2) infinite;
-}
-
-@keyframes blink {
-  50% { opacity: 0; }
-}
-
 .header-cta {
   position: relative;
   display: grid;
