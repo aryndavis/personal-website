@@ -143,6 +143,7 @@ export default function HoloBackground() {
 
     const play = () => {
       cancelAnimationFrame(frame)
+      if (gl.isContextLost()) return // waits for webglcontextrestored
       if (reduceMotion.matches || document.hidden) {
         draw(40_000)
         return
