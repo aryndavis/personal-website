@@ -1,4 +1,5 @@
 import type { Store } from '@netlify/blobs'
+import { randomInt } from 'node:crypto'
 
 async function handle(text: string, store: Store) {
   const body = text.trim()
@@ -11,13 +12,16 @@ async function handle(text: string, store: Store) {
     return reply('Discarded. Nothing was posted.')
   }
 
-  if (command === 'yes') {
+  const yes = command.match(/^yes(?:\s+(\d{4}))?$/)
+  if (yes) {
     const pending = await store.get('pending', { type: 'json' })
     if (!pending || Date.now() - pending.at > 60 * 60_000) return reply('There’s nothing waiting to post (previews expire after an hour).')
+    // Only the real phone saw the preview, so only it knows the code. (Mine also discards the preview after three wrong codes.)
+    if (yes[1] !== pending.code) return reply('Reply YES with the code from the preview, like "YES 1234".')
     try {
       await publish(pending.note) // step 6
     } catch {
-      return reply('I couldn’t post that just now. Your preview is still saved, so reply YES to try again.')
+      return reply(`I couldn’t post that just now. Your preview is still saved, so reply YES ${pending.code} to try again.`)
     }
     await store.delete('pending')
     return reply(`Posted! It’ll be live in a couple of minutes: https://your-site.com/${slugFor(pending.note)}`)
@@ -26,8 +30,9 @@ async function handle(text: string, store: Store) {
   if (/^wine\b/i.test(body)) {
     const result = parseNote(body) // step 1
     if (!result.ok) return reply(result.error)
-    await store.setJSON('pending', { note: result.note, at: Date.now() })
-    return reply(`Preview: ${result.note.wine} ${result.note.vintage} (${result.note.grape})\nReply YES to post or NO to discard.`)
+    const code = String(randomInt(10_000)).padStart(4, '0')
+    await store.setJSON('pending', { note: result.note, at: Date.now(), code })
+    return reply(`Preview: ${result.note.wine} ${result.note.vintage} (${result.note.grape})\nReply YES ${code} to post or NO to discard.`)
   }
 
   return reply('Start a tasting note with "wine:", or text "wine help".')

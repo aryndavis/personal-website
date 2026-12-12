@@ -38,7 +38,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 
 **What the tests cover** (`npm test`):
 - **Text posting** (`scripts/text-posting.test.mjs`):
-  - parsing, every validation error, Twilio signatures, the sender allowlist, preview → YES / NO, expiry, daily limits
+  - parsing, every validation error, Twilio signatures, the sender allowlist, preview → YES with its code / NO, wrong and missing codes, expiry, daily limits
   - storage and GitHub failures: a clear reply instead of silence, the preview kept for retry, and never posting a note twice
 - **Publishing to GitHub** (`scripts/github-publish.test.mjs`): retrying a conflict, never appending a note that is already there (two quick YES replies), giving up, other errors, a malformed file, and accents and emoji surviving encoding.
 - **Substack sync** (`scripts/sync-substack.test.mjs`, `scripts/substack-html.test.mjs`): HTML conversion, the image host allowlist, type and size limits, archive paging, and network failures.
@@ -122,7 +122,7 @@ Anything after "notes:" becomes the post's extra notes.
 ```
 
 - **Format:** only the first line (wine, grape, year or `NV`) is required. Text `wine help` for every label. Bad values are explained, never guessed.
-- **Preview first:** you get a preview back, and nothing posts until you reply `YES`. `NO` discards it. Previews expire after an hour.
+- **Preview first:** you get a preview back, and nothing posts until you reply `YES` with the 4-digit code in the preview, like `YES 4821`. `NO` discards it. Previews and their codes expire after an hour.
 - **Edit the preview:** to change something before posting, text just that line, like `price: $$` or `rating: 4.5`, and you get an updated preview. Leaving a label blank (`verdict:`) removes that field, and `name:`, `grape:` and `year:` fix the first line. Each edit restarts the hour.
 - **Price not known:** `price: not sure` (or `idk`, `n/a`) works, and the post leaves the price off.
 - **What happens on YES:** the note is added to `src/content/wine.texts.json` with a commit to `main`, Netlify redeploys, and the reply has the post's link. To edit or delete a texted post, edit that file.
@@ -132,6 +132,7 @@ Anything after "notes:" becomes the post's extra notes.
 - Every request must carry a valid Twilio signature.
 - Texts from any other number get no reply.
 - Replies only ever go to the owner's number, so nobody else sees a preview.
+- Each preview has a random 4-digit code, and only a `YES` with that code posts. Someone who fakes the owner's number never sees the preview, so they can't confirm it. Three wrong codes discard the preview, so the code can't be guessed by trying them all.
 - Limits: 60 texts and 10 posts a day.
 - `SMS_PUBLISHING` is a kill switch.
 - Texted content is stored as data and shown as plain text.
