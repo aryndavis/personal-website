@@ -29,6 +29,16 @@ function replaceOnce(html, pattern, replacement, what) {
 const between = (value) => (_, start, end) => `${start}${value}${end}`
 
 const PRERENDER = /<main class="prerender">[\s\S]*?<\/main>/
+
+/** The plain-HTML summary in one of the site's pixel windows, so the moment before the app starts looks like the site. */
+const prerendered = (body) => `<main class="prerender">
+        <div class="pixel-window tone-cream">
+          <div class="titlebar" aria-hidden="true"><span class="titlebar-name">index.txt</span><span class="titlebar-stripes"></span></div>
+          <div class="window-body">
+            ${body}
+          </div>
+        </div>
+      </main>`
 const STRUCTURED_DATA = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/
 
 // ---------- A post's writing as plain HTML ----------
@@ -248,14 +258,40 @@ export function renderPage(template, page) {
         .join('\n')
     : `<h1>${escape(page.heading)}</h1>
         <p>${escape(page.description)}</p>`
-  const summary = `<main class="prerender">
-        ${content}
+  const summary = prerendered(`${content}
         <ul>
 ${links}
           <li><a href="${escape(publicUrl('/'))}">Aryn Davis, home</a></li>
-        </ul>
-      </main>`
+        </ul>`)
   return replaceOnce(html, PRERENDER, summary, 'prerender summary')
+}
+
+/**
+ * Asks the browser for a page's own files (its section's code and content) right away, alongside the main
+ * script, instead of after the main script has run and asked for them.
+ */
+export function withPreloads(html, files) {
+  if (!files.length) return html
+  const links = files.map((file) => `<link rel="modulepreload" crossorigin href="/${escape(file)}" />`).join('\n    ')
+  return replaceOnce(html, /\n\s*<\/head>/, (end) => `\n    ${links}${end}`, 'end of head')
+}
+
+/**
+ * The built files a page module needs that the main script doesn't already load: the module's own file and the
+ * files it imports, from Vite's manifest.
+ */
+export function filesFor(manifest, source) {
+  const shell = new Set()
+  const collect = (key, into) => {
+    const chunk = manifest[key]
+    if (!chunk || into.has(chunk.file)) return
+    into.add(chunk.file)
+    for (const imported of chunk.imports ?? []) collect(imported, into)
+  }
+  collect('index.html', shell)
+  const files = new Set()
+  collect(source, files)
+  return [...files].filter((file) => !shell.has(file))
 }
 
 /** Served by Netlify for addresses that don't exist (with a 404 status); the app shows its "not found" page. */
@@ -265,10 +301,8 @@ export function notFoundPage(template) {
   return replaceOnce(
     html,
     PRERENDER,
-    `<main class="prerender">
-        <h1>Page not found</h1>
-        <p><a href="${escape(publicUrl('/'))}">Go to Aryn Davis's home page</a></p>
-      </main>`,
+    prerendered(`<h1>Page not found</h1>
+        <p><a href="${escape(publicUrl('/'))}">Go to Aryn Davis's home page</a></p>`),
     'prerender summary',
   )
 }

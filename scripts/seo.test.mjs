@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { site } from '../src/site.ts'
+import { bookshelf, publicUrl, sections, site } from '../src/site.ts'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const html = read('index.html')
@@ -34,4 +34,20 @@ test('the structured data is valid JSON and lists the same profiles as the site'
 test('robots.txt allows crawling and points at the sitemap the build writes', () => {
   assert.match(read('public/robots.txt'), /^Allow: \/$/m)
   assert.match(read('public/robots.txt'), /^Sitemap: https:\/\/arynlynn\.com\/sitemap\.xml$/m)
+})
+
+test('the plain-HTML header matches the app’s header (src/components/Header.tsx), with full addresses', () => {
+  const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1]
+  assert.ok(header, 'index.html has the header')
+  assert.match(header, new RegExp(`class="wordmark" href="${site.url}/" aria-label="${site.name}, home">${site.shortName}<`))
+  assert.ok(header.includes(`<span>${site.roles.join(' / ')}</span>`), 'roles')
+  assert.ok(header.includes(`</span> ${site.status}</span>`), 'status')
+  assert.ok(header.includes(`href="mailto:${site.email}"`), 'email')
+  const nav = [...header.matchAll(/<nav[\s\S]*?<\/nav>/g)][0][0]
+  const links = [...nav.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text])
+  const full = (path) => (path === '/' ? `${site.url}/` : publicUrl(path))
+  assert.deepEqual(links, [
+    [full('/'), 'About me'],
+    ...[sections.portfolio, sections.education, sections.engineering, sections.wine, bookshelf].map((section) => [full(section.path), section.label]),
+  ])
 })

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
-import { fileFor, notFoundPage, redirectsFile, renderPage, sitemap, wineDomainRules, wineRewrites, wineRobots, wineSitemap } from './page-html.mjs'
+import { fileFor, filesFor, notFoundPage, redirectsFile, renderPage, withPreloads, sitemap, wineDomainRules, wineRewrites, wineRobots, wineSitemap } from './page-html.mjs'
 import { appPathOn, fromHashLink, isAppPath, linkOn, normalize, opensInApp } from '../src/router.ts'
+import { moduleFor, PAGE_SOURCES } from '../src/pageModules.ts'
 
 const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 
@@ -422,4 +423,30 @@ test('the build serves each wine page at its genzwithaglass.com address, and onl
     assert.equal(rule.from, `https://genzwithaglass.com${rule.to.slice('/wine'.length) || '/'}`)
   }
   assert.equal(redirectsFile([{ from: '/a', to: '/b', status: '200!' }]), '/a /b 200!\n')
+})
+
+// ---------- loading each section on its own ----------
+
+test('each address loads the page module that draws it', () => {
+  for (const [path, module] of [
+    ['/', 'home'], ['/portfolio', 'sections'], ['/portfolio/software/shopaholic', 'sections'], ['/education', 'sections'],
+    ['/engineering-notes/text-to-post', 'sections'], ['/wine', 'wine'], ['/wine/selbach-incline-2024', 'wine'], ['/bookshelf/sula', 'bookshelf'],
+    ['/nope', 'missing'], ['/wine-ish', 'missing'],
+  ]) assert.equal(moduleFor(path), module, path)
+  for (const source of Object.values(PAGE_SOURCES)) assert.ok(readFileSync(new URL(`../${source}`, import.meta.url)), source)
+})
+
+test('a page asks for its own files up front, leaving out what the main script already loads', () => {
+  const manifest = {
+    'index.html': { file: 'assets/index.js', imports: ['_react.js'] },
+    '_react.js': { file: 'assets/react.js' },
+    'src/pages/Wine.tsx': { file: 'assets/Wine.js', imports: ['_wine.js', '_react.js'] },
+    '_wine.js': { file: 'assets/wine.js', imports: ['_icons.js'] },
+    '_icons.js': { file: 'assets/icons.js', imports: ['_wine.js'] },
+  }
+  assert.deepEqual(filesFor(manifest, 'src/pages/Wine.tsx'), ['assets/Wine.js', 'assets/wine.js', 'assets/icons.js'])
+  assert.deepEqual(filesFor(manifest, 'src/pages/Gone.tsx'), [])
+  const html = withPreloads(template, ['assets/Wine.js'])
+  assert.match(html, /<link rel="modulepreload" crossorigin href="\/assets\/Wine\.js" \/>\n\s*<\/head>/)
+  assert.equal(withPreloads(template, []), template)
 })
