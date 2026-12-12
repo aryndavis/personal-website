@@ -127,14 +127,30 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
   if (raw.length > MAX_REQUEST_BYTES) return new Response('Too large', { status: 413 })
   const params = Object.fromEntries(new URLSearchParams(raw))
 
-  if (!(await isFromTwilio(deps.authToken, deps.webhookUrl, params, request.headers.get('x-twilio-signature')))) {
+  const signature = request.headers.get('x-twilio-signature')
+  if (!(await isFromTwilio(deps.authToken, deps.webhookUrl, params, signature))) {
+    // Logged without the message or numbers: enough to tell a stray request from a misconfigured webhook URL.
+    const signedForThisUrl = await isFromTwilio(deps.authToken, request.url, params, signature)
+    console.warn('sms: refused, not signed by Twilio for SMS_WEBHOOK_URL', {
+      hasSignature: Boolean(signature),
+      hasAuthToken: Boolean(deps.authToken),
+      requestUrl: request.url,
+      signedForRequestUrl: signedForThisUrl,
+    })
     return new Response('Forbidden', { status: 403 })
   }
   // Anyone else who texts the number gets silence.
-  if (!deps.allowedFrom || normalizeNumber(params.From ?? '') !== normalizeNumber(deps.allowedFrom)) return twiml()
+  if (!deps.allowedFrom || normalizeNumber(params.From ?? '') !== normalizeNumber(deps.allowedFrom)) {
+    console.warn('sms: ignored, not from SMS_ALLOWED_FROM', { fromEndsWith: (params.From ?? '').slice(-2), allowedSet: Boolean(deps.allowedFrom) })
+    return twiml()
+  }
 
   try {
-    return await respond(params, deps)
+    const response = await respond(params, deps)
+    // The reply's opening words (never the code), so a missing reply can be traced to Twilio's side.
+    const reply = (await response.clone().text()).match(/<Message>([\s\S]*)<\/Message>/)?.[1] ?? ''
+    console.log('sms: replied', { chars: reply.length, opening: reply.slice(0, 40).replace(/\d{4}/g, '####'), messageSid: params.MessageSid })
+    return response
   } catch (error) {
     // Storage or another service failed: say so instead of leaving the texter with no reply.
     console.error('text handling failed', error)
