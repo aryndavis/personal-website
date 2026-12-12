@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import Header from './components/Header'
 import HoloBackground from './components/HoloBackground'
 import { moduleFor, usePage } from './pageModules'
@@ -9,37 +9,43 @@ import type { Track } from './content/types'
 
 const marquee = '✦ stay curious ✦ take the long way ✦ pour something interesting'
 
-/** The page for an app path, once its module has loaded (undefined while it loads). */
+/** The page for an app path, once its module has loaded (undefined while it loads). Only that module loads. */
 function usePageFor(route: string) {
   const key = moduleFor(route)
-  const home = usePage('home')
-  const sectionsPage = usePage('sections')
-  const wine = usePage('wine')
-  const shelf = usePage('bookshelf')
-  const missing = usePage('missing')
+  const home = usePage(key === 'home' ? 'home' : null)
+  const sectionsPage = usePage(key === 'sections' ? 'sections' : null)
+  const wine = usePage(key === 'wine' ? 'wine' : null)
+  const shelf = usePage(key === 'bookshelf' ? 'bookshelf' : null)
   const [, top, ...parts] = route.split('/')
   const [slug, ...rest] = parts
-  const notFound = missing && <missing.default route={route} />
 
-  if (key === 'home') return home && <home.default />
-  if (key === 'sections') {
-    if (!sectionsPage) return undefined
-    if (top === 'portfolio') {
+  // `lost`: no page here, so the "missing" module decides (an old address forwards; otherwise `fallback`, or 404).
+  let page: ReactNode
+  let lost = key === 'missing' || (key !== 'home' && key !== 'sections' && rest.length > 0)
+  let fallback: ReactNode
+  if (!lost) {
+    if (key === 'home') page = home && <home.default />
+    else if (key === 'wine') page = wine && <wine.default slug={slug} />
+    else if (key === 'bookshelf') page = shelf && <shelf.default slug={slug} />
+    else if (sectionsPage && top === 'portfolio') {
       const [track, projectSlug, ...more] = parts
-      if (track === undefined) return <sectionsPage.PortfolioHome />
-      if (!Object.hasOwn(portfolioTracks, track) || more.length) return notFound
-      const trackPage = <sectionsPage.PortfolioTrackPage track={track as Track} slug={projectSlug} />
-      // A project under the other track's address moved there; anything else gets the track's own "missing" note.
-      if (projectSlug && !sectionsPage.inTrack(track as Track, projectSlug)) return missing && <missing.default route={route} fallback={trackPage} />
-      return trackPage
+      if (track === undefined) page = <sectionsPage.PortfolioHome />
+      else if (!Object.hasOwn(portfolioTracks, track) || more.length) lost = true
+      else {
+        page = <sectionsPage.PortfolioTrackPage track={track as Track} slug={projectSlug} />
+        // A project under the other track's address moved there; anything else gets the track's own "missing" note.
+        if (projectSlug && !sectionsPage.inTrack(track as Track, projectSlug)) [lost, fallback] = [true, page]
+      }
+    } else if (sectionsPage) {
+      if (rest.length) lost = true
+      else {
+        const Page = top === sections.education.path.slice(1) ? sectionsPage.EducationPage : sectionsPage.EngineeringNotesPage
+        page = <Page slug={slug} />
+      }
     }
-    if (rest.length) return notFound
-    const Page = top === sections.education.path.slice(1) ? sectionsPage.EducationPage : sectionsPage.EngineeringNotesPage
-    return <Page slug={slug} />
   }
-  if (key === 'wine') return rest.length ? notFound : wine && <wine.default slug={slug} />
-  if (key === 'bookshelf') return rest.length ? notFound : shelf && <shelf.default slug={slug} />
-  return notFound
+  const missing = usePage(lost ? 'missing' : null)
+  return lost ? missing && <missing.default route={route} fallback={fallback} /> : page
 }
 
 export default function App() {

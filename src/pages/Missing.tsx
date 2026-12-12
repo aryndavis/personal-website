@@ -7,12 +7,12 @@ import { movedTo } from '../routes'
 import NotFound from './NotFound'
 
 /** `fallback` is what to show when the address didn't move (the 404 page unless a section has its own message). */
-export default function Missing({ route, fallback = <NotFound /> }: { route: string; fallback?: ReactNode }) {
+export default function Missing({ route, fallback }: { route: string; fallback?: ReactNode }) {
   const moved = movedTo(route)
   useEffect(() => {
     if (moved) redirect(moved)
   }, [moved])
-  return moved ? null : fallback
+  return moved ? null : (fallback ?? <NotFound />)
 }
 
 /** The tab title and link-preview tags for a path, loaded with the rest of the page list. */

@@ -62,23 +62,46 @@
   </head>
   <body>
     <div id="root">
-      <!-- What search engines and link previews read before the app starts. React replaces it on load. -->
+      <!-- What search engines and link previews read, and what shows for a moment before the app starts: the same
+           header and a window with the page's text. React replaces it on load. The header uses full addresses so it
+           works on genzwithaglass.com too (scripts/seo.test.mjs checks it matches src/site.ts). -->
+      <header class="site-header">
+        <a class="wordmark" href="https://arynlynn.com/" aria-label="Aryn Davis, home">ARYN DAVIS</a>
+        <div class="header-col header-status">
+          <span>Software engineer / Curriculum designer / Educator</span>
+          <span class="status-line"><span class="status-dot" aria-hidden="true"></span> Open to curriculum projects</span>
+        </div>
+        <nav class="header-col" aria-label="Main">
+          <a href="https://arynlynn.com/">About me</a>
+          <a href="https://arynlynn.com/portfolio">Portfolio</a>
+          <a href="https://arynlynn.com/education">Education blog</a>
+          <a href="https://arynlynn.com/engineering-notes">Engineering notes</a>
+          <a href="https://genzwithaglass.com/">Gen Z With A Glass</a>
+          <a href="https://arynlynn.com/bookshelf">Bookshelf</a>
+        </nav>
+        <a class="header-cta" href="mailto:hello@arynlynn.com">Say hello <span aria-hidden="true">↗</span></a>
+      </header>
       <main class="prerender">
-        <h1>Aryn Davis</h1>
-        <p>Software engineer, curriculum designer and educator in New York City.</p>
-        <p>
-          I’m a software engineer and a curriculum designer, and I love the places where the two meet. I spent five years as a software engineer at Microsoft. Now
-          I’m in New York, studying Technology, Media, and Learning for a Master of Education at Teachers College, Columbia University.
-        </p>
-        <ul>
-          <li><a href="/portfolio">Portfolio</a></li>
-          <li><a href="/education">Education blog</a></li>
-          <li><a href="/wine">Gen Z With A Glass, a wine blog</a></li>
-          <li><a href="https://www.linkedin.com/in/aryn-davis">LinkedIn</a></li>
-          <li><a href="https://www.instagram.com/aryn.creates">Instagram</a></li>
-          <li><a href="https://github.com/aryndavis">GitHub</a></li>
-          <li><a href="mailto:hello@arynlynn.com">hello@arynlynn.com</a></li>
-        </ul>
+        <div class="pixel-window tone-cream">
+          <div class="titlebar" aria-hidden="true"><span class="titlebar-name">index.txt</span><span class="titlebar-stripes"></span></div>
+          <div class="window-body">
+            <h1>Aryn Davis</h1>
+            <p>Software engineer, curriculum designer and educator in New York City.</p>
+            <p>
+              I’m a software engineer and a curriculum designer, and I love the places where the two meet. I spent five years as a software engineer at
+              Microsoft. Now I’m in New York, studying Technology, Media, and Learning for a Master of Education at Teachers College, Columbia University.
+            </p>
+            <ul>
+              <li><a href="/portfolio">Portfolio</a></li>
+              <li><a href="/education">Education blog</a></li>
+              <li><a href="/wine">Gen Z With A Glass, a wine blog</a></li>
+              <li><a href="https://www.linkedin.com/in/aryn-davis">LinkedIn</a></li>
+              <li><a href="https://www.instagram.com/aryn.creates">Instagram</a></li>
+              <li><a href="https://github.com/aryndavis">GitHub</a></li>
+              <li><a href="mailto:hello@arynlynn.com">hello@arynlynn.com</a></li>
+            </ul>
+          </div>
+        </div>
       </main>
     </div>
     <noscript>This site needs JavaScript to show its windows.</noscript>

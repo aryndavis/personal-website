@@ -29,6 +29,16 @@ function replaceOnce(html, pattern, replacement, what) {
 const between = (value) => (_, start, end) => `${start}${value}${end}`
 
 const PRERENDER = /<main class="prerender">[\s\S]*?<\/main>/
+
+/** The plain-HTML summary in one of the site's pixel windows, so the moment before the app starts looks like the site. */
+const prerendered = (body) => `<main class="prerender">
+        <div class="pixel-window tone-cream">
+          <div class="titlebar" aria-hidden="true"><span class="titlebar-name">index.txt</span><span class="titlebar-stripes"></span></div>
+          <div class="window-body">
+            ${body}
+          </div>
+        </div>
+      </main>`
 const STRUCTURED_DATA = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/
 
 // ---------- A post's writing as plain HTML ----------
@@ -248,17 +258,14 @@ export function renderPage(template, page) {
         .join('\n')
     : `<h1>${escape(page.heading)}</h1>
         <p>${escape(page.description)}</p>`
-  const summary = `<main class="prerender">
-        ${content}
+  const summary = prerendered(`${content}
         <ul>
 ${links}
           <li><a href="${escape(publicUrl('/'))}">Aryn Davis, home</a></li>
-        </ul>
-      </main>`
+        </ul>`)
   return replaceOnce(html, PRERENDER, summary, 'prerender summary')
 }
 
-/** Served by Netlify for addresses that don't exist (with a 404 status); the app shows its "not found" page. */
 /**
  * Asks the browser for a page's own files (its section's code and content) right away, alongside the main
  * script, instead of after the main script has run and asked for them.
@@ -287,16 +294,15 @@ export function filesFor(manifest, source) {
   return [...files].filter((file) => !shell.has(file))
 }
 
+/** Served by Netlify for addresses that don't exist (with a 404 status); the app shows its "not found" page. */
 export function notFoundPage(template) {
   let html = writeTags(template, previewTags(undefined))
   html = replaceOnce(html, /\s*<link rel="canonical" href="[^"]*" \/>/, '\n    <meta name="robots" content="noindex" />', 'canonical link')
   return replaceOnce(
     html,
     PRERENDER,
-    `<main class="prerender">
-        <h1>Page not found</h1>
-        <p><a href="${escape(publicUrl('/'))}">Go to Aryn Davis's home page</a></p>
-      </main>`,
+    prerendered(`<h1>Page not found</h1>
+        <p><a href="${escape(publicUrl('/'))}">Go to Aryn Davis's home page</a></p>`),
     'prerender summary',
   )
 }

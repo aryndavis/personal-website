@@ -41,6 +41,24 @@ export function moduleFor(route: string): PageModule {
 }
 
 const RELOADED = 'reloaded-for-update'
+// Some browsers refuse storage (strict privacy settings); then the page just doesn't reload itself.
+const reloadedOnce = {
+  get: () => {
+    try {
+      return sessionStorage.getItem(RELOADED) !== null
+    } catch {
+      return true
+    }
+  },
+  set: (value: boolean) => {
+    try {
+      if (value) sessionStorage.setItem(RELOADED, '1')
+      else sessionStorage.removeItem(RELOADED)
+    } catch {
+      // Nothing to remember it in.
+    }
+  },
+}
 const loaded: Partial<Loaded> = {}
 const loading: Partial<Record<PageModule, Promise<unknown>>> = {}
 
@@ -56,15 +74,15 @@ export function loadPage<K extends PageModule>(key: K, { quiet = false } = {}): 
   }))
   return pending.then(
     (module) => {
-      if (!quiet) sessionStorage.removeItem(RELOADED)
+      if (!quiet) reloadedOnce.set(false)
       return module as Loaded[K]
     },
     (error: unknown) => {
       delete loading[key]
       if (!quiet) {
         console.error('page failed to load', error)
-        if (!sessionStorage.getItem(RELOADED)) {
-          sessionStorage.setItem(RELOADED, '1')
+        if (!reloadedOnce.get()) {
+          reloadedOnce.set(true)
           window.location.reload()
         }
       }
@@ -73,12 +91,12 @@ export function loadPage<K extends PageModule>(key: K, { quiet = false } = {}): 
   )
 }
 
-/** A page module, or undefined while it loads (the component re-renders when it arrives). */
-export function usePage<K extends PageModule>(key: K): Loaded[K] | undefined {
+/** A page module, or undefined while it loads (the component re-renders when it arrives). Null asks for nothing. */
+export function usePage<K extends PageModule>(key: K | null): Loaded[K] | undefined {
   const [, setVersion] = useState(0)
-  const module = loaded[key]
+  const module = key ? loaded[key] : undefined
   useEffect(() => {
-    if (!loaded[key]) loadPage(key).then(() => setVersion((n) => n + 1), () => {})
+    if (key && !loaded[key]) loadPage(key).then(() => setVersion((n) => n + 1), () => {})
   }, [key])
   return module
 }
