@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const vertex = `
 attribute vec2 a_pos;
@@ -78,6 +78,8 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 
 export default function HoloBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Bumped when the browser gives back a lost WebGL context, so everything is set up again.
+  const [generation, setGeneration] = useState(0)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -141,6 +143,7 @@ export default function HoloBackground() {
 
     const play = () => {
       cancelAnimationFrame(frame)
+      if (gl.isContextLost()) return // waits for webglcontextrestored
       if (reduceMotion.matches || document.hidden) {
         draw(40_000)
         return
@@ -153,20 +156,42 @@ export default function HoloBackground() {
       mouse.ty = 1 - event.clientY / window.innerHeight
     }
 
+    // Phones drop WebGL contexts (a backgrounded tab, low memory). Show the CSS background meanwhile, and start over
+    // when the browser restores the context; without this the background stays blank for the rest of the visit.
+    const onLost = (event: Event) => {
+      event.preventDefault() // tells the browser we'd like the context back
+      cancelAnimationFrame(frame)
+      document.documentElement.classList.add('no-webgl')
+    }
+    const onRestored = () => {
+      document.documentElement.classList.remove('no-webgl')
+      setGeneration((n) => n + 1)
+    }
+
     resize()
     play()
+    canvas.addEventListener('webglcontextlost', onLost)
+    canvas.addEventListener('webglcontextrestored', onRestored)
     window.addEventListener('resize', resize)
     window.addEventListener('pointermove', onPointer, { passive: true })
     document.addEventListener('visibilitychange', play)
     reduceMotion.addEventListener('change', play)
     return () => {
       cancelAnimationFrame(frame)
+      canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.removeEventListener('webglcontextrestored', onRestored)
+      if (!gl.isContextLost()) {
+        gl.deleteBuffer(buffer)
+        gl.deleteProgram(program)
+        gl.deleteShader(vs)
+        gl.deleteShader(fs)
+      }
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onPointer)
       document.removeEventListener('visibilitychange', play)
       reduceMotion.removeEventListener('change', play)
     }
-  }, [])
+  }, [generation])
 
   return (
     <div className="backdrop" aria-hidden="true">
