@@ -158,7 +158,8 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     return twiml('Discarded. Nothing was posted.')
   }
 
-  const yes = command.match(/^(?:yes|y)[,:]?(?:\s+(\S+))?$/)
+  // "YES 1234", "yes, 1234" or "YES1234". Only digits count as a code, so "yes please" asks for it without using up a try.
+  const yes = command.match(/^(?:yes|y)(?:[,:]?\s*(\d+)|[,:]?\s+\S.*)?$/)
   if (yes) {
     const pending = await waitingNote(deps)
     if (!pending) return twiml(NOTHING_WAITING)

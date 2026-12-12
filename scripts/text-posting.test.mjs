@@ -548,6 +548,17 @@ test('the code works with "y", a comma or a trailing period, and lasts through e
   assert.equal(published.length, 1)
   await send('wine: Another, Gamay, 2023')
   assert.match((await send(`y ${code()}`)).reply, /Posted!/)
+  await send('wine: Third, Gamay, 2023')
+  assert.match((await send(`YES${code()}`)).reply, /Posted!/)
+  assert.equal(published.length, 3)
+})
+
+test('"yes please" asks for the code without using up a try', async () => {
+  const { send, published, code } = setup()
+  await send('wine: Polite, Gamay, 2023')
+  for (let i = 0; i < 4; i++) assert.doesNotMatch((await send('yes please')).reply, /discarded/)
+  assert.match((await send(`YES ${code()}`)).reply, /Posted!/)
+  assert.equal(published.length, 1)
 })
 
 test('the code expires with the preview', async () => {
