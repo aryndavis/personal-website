@@ -6,10 +6,10 @@ export const site = {
   /** Every page's address and preview card hang off this. */
   url: 'https://arynlynn.com',
   shortName: 'ARYN DAVIS',
-  roles: ['Software engineer', 'Curriculum designer', 'Educator'],
+  roles: ['Software engineer', 'Instructional designer', 'Educator'],
   /** After the name in the home page's title (keep in step with index.html). */
-  tagline: 'Software Engineer & Curriculum Designer',
-  status: 'Open to curriculum projects',
+  tagline: 'Software Engineer & Instructional Designer',
+  status: 'Open to instructional design projects',
   // Forwards to my personal inbox (email forwarding on the domain), so the real address stays private.
   email: 'hello@arynlynn.com',
   linkedin: 'https://www.linkedin.com/in/aryn-davis',
@@ -23,9 +23,9 @@ export const site = {
 /** The home page's search and link-preview text, and the card every page shares unless it has its own (index.html must match; a test checks). */
 export const homePreview = {
   description:
-    'Aryn Davis: software engineer and curriculum designer in New York City. Former Microsoft engineer, M.Ed. student at Teachers College, Columbia.',
-  previewDescription: 'Software engineer and curriculum designer in New York City. Portfolio, an education blog, and a wine blog.',
-  card: { src: '/images/social-card.png', alt: 'Aryn Davis: software engineer, curriculum designer, educator. arynlynn.com' },
+    'Aryn Davis: software engineer and instructional designer in New York City. Former Microsoft engineer, M.Ed. student at Teachers College, Columbia.',
+  previewDescription: 'Software engineer and instructional designer in New York City. Portfolio, an education blog, and a wine blog.',
+  card: { src: '/images/social-card.png', alt: 'Aryn Davis: software engineer, instructional designer, educator. arynlynn.com' },
 }
 
 /**
@@ -105,8 +105,8 @@ export const publicUrl = (path: string) =>
 export const portfolioTracks: Record<Track, { path: string; label: string; file: string; blurb: string }> = {
   curriculum: {
     path: '/portfolio/curriculum',
-    label: 'Curriculum design',
-    file: 'curriculum.exe',
+    label: 'Instructional design',
+    file: 'instructional.exe',
     blurb: 'Courses, clubs and classes I’ve designed and taught, from middle school coding clubs to adult cohorts, plus analysis of learning platforms.',
   },
   software: {

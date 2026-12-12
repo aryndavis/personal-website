@@ -125,7 +125,7 @@ export function PortfolioTrackPage({ track, slug }: { track: Track; slug?: strin
       longTitle={curriculum}
       headline={
         <>
-          {curriculum ? 'Curriculum' : 'Software'}
+          {curriculum ? 'Instructional' : 'Software'}
           <span className="mega-ext">.exe</span>
         </>
       }
@@ -134,7 +134,7 @@ export function PortfolioTrackPage({ track, slug }: { track: Track; slug?: strin
           {curriculum
             ? 'Courses, clubs and classes I’ve designed and taught, and learning platforms I’ve analyzed. Each case study covers who it was for, the goals, the design decisions (or the analysis), my role, and how it went.'
             : 'Things I’ve designed and built, most with a live demo and the code on GitHub.'}{' '}
-          <a href={href(portfolioTracks[curriculum ? 'software' : 'curriculum'].path)}>See {curriculum ? 'my software' : 'my curriculum design'} work ▶</a>
+          <a href={href(portfolioTracks[curriculum ? 'software' : 'curriculum'].path)}>See {curriculum ? 'my software' : 'my instructional design'} work ▶</a>
         </p>
       }
       openLabel={() => (curriculum ? 'Open case study ▶' : 'Open project ▶')}

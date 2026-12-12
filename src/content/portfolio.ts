@@ -2,7 +2,7 @@ import type { Project, Track } from './types'
 
 // Two tracks, each its own page under /portfolio (curriculum first; see portfolioTracks in site.ts):
 //   'software'   — things I've built that are on github.com/aryndavis (job work stays off the site)
-//   'curriculum' — curriculum design and teaching (from my CV; most of these have no public demo)
+//   'curriculum' — instructional design and teaching (from my CV; most of these have no public demo)
 // Each track's page lists its projects in the order they appear here. `date` picks the home page's latest
 // projects; `period` is shown instead of the date for work that spans time.
 export const projects: Project[] = [
