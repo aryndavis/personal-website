@@ -15,7 +15,7 @@ export default function Header({ route }: { route: string }) {
       <a className="wordmark" href={href('/')} aria-label={`${site.name}, home`}>
         {site.shortName}
       </a>
-      <div className="header-col header-status">
+      <div className="header-col header-roles">
         <span>{site.roles.join(' / ')}</span>
       </div>
       <nav className="header-col" aria-label="Main">
