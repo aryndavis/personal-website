@@ -6,7 +6,10 @@ import type { PairingIdea, WineStyle } from './types.ts'
 const classic = (food: string, why: string): PairingIdea => ({ food, why })
 const snack = (food: string, why: string): PairingIdea => ({ food, why, snack: true })
 
-/** Grape names (lowercase, no accents) and their ideas. The first name that appears in the note's grape wins. */
+/**
+ * Grape names (lowercase, no accents) and their ideas. The first name that appears in the note's grape wins. Red
+ * grapes come first, then white ones from Rkatsiteli on (see RED below).
+ */
 const BY_GRAPE: [string[], PairingIdea[]][] = [
   [['cabernet sauvignon'], [
     classic('steak', 'The firm tannins grab onto the fat in a well-marbled steak, so each sip softens the next bite.'),
@@ -86,7 +89,7 @@ const BY_GRAPE: [string[], PairingIdea[]][] = [
   [['rkatsiteli'], [
     classic('khachapuri', 'Rkatsiteli and khachapuri both come from Georgia, and the wine’s grip cuts through all that cheese and butter.'),
     classic('grilled mushrooms', 'Rkatsiteli has a savory, nutty side that goes well with earthy grilled mushrooms.'),
-    snack('honey-roasted cashews', 'Amber Rkatsiteli often tastes of dried apricot, honey and nuts, and honey-roasted cashews pick up on that.'),
+    snack('honey-roasted cashews', 'Amber Rkatsiteli often tastes of dried apricot, honey, and nuts, and honey-roasted cashews pick up on that.'),
   ]],
   [['chardonnay'], [
     classic('roast chicken', 'A round, buttery Chardonnay matches the golden skin and richness of a roast chicken.'),
@@ -144,7 +147,7 @@ const BY_GRAPE: [string[], PairingIdea[]][] = [
     snack('rosemary crackers', 'Vermentino often has a wild-herb note, and rosemary crackers bring it forward.'),
   ]],
   [['assyrtiko'], [
-    classic('Greek salad', 'Assyrtiko’s high acidity stands up to tomatoes, feta and a sharp vinaigrette.'),
+    classic('Greek salad', 'Assyrtiko’s high acidity stands up to tomatoes, feta, and a sharp vinaigrette.'),
     classic('grilled fish', 'It comes from Santorini, where it’s poured with grilled fish, and its mineral edge suits it.'),
     snack('pita chips with whipped feta', 'Assyrtiko is salty and mineral, and a whipped feta dip makes it taste even more like the seaside.'),
   ]],
@@ -193,16 +196,26 @@ const BY_STYLE: Record<WineStyle, PairingIdea[]> = {
   ],
 }
 
+// The red grapes are the entries before Rkatsiteli. Their ideas are for red wine, so a rosé or a white made from
+// them ("Grenache Blanc", "Syrah rosé") goes by its style instead. White grapes' ideas also suit orange wine.
+const FIRST_WHITE = BY_GRAPE.findIndex(([names]) => names.includes('rkatsiteli'))
+const fits = (index: number, style: WineStyle | undefined, grape: string) =>
+  index < FIRST_WHITE
+    ? (style === undefined || style === 'red') && !/\b(blanc|blanca|bianco|gris|grigio|white)\b/.test(grape)
+    : style === undefined || style === 'white' || style === 'orange'
+
 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
 
 /**
- * Built-in pairing ideas for a wine: by its grape (the first one, for a blend), else by its style. Sparkling and
- * dessert wines go by style, since their grapes taste so different made that way. An idea for something the note
+ * Built-in pairing ideas for a wine: by its grape (the first one, for a blend), else by its style. Sparkling,
+ * dessert, and rosé wines go by style, since their grapes taste so different made that way, and so does a white
+ * made from a red grape. An idea for something the note
  * already says it was paired with is left out.
  */
 export function builtInPairings(grape: string, style?: WineStyle, pairedWith?: string): PairingIdea[] | undefined {
   const first = normalize(grape).split(/,|\/|&|\+|\band\b/)[0].trim()
-  const byGrape = style === 'sparkling' || style === 'dessert' ? undefined : BY_GRAPE.find(([names]) => names.some((name) => first.includes(name)))?.[1]
+  const index = BY_GRAPE.findIndex(([names]) => names.some((name) => first.includes(name)))
+  const byGrape = index >= 0 && fits(index, style, first) ? BY_GRAPE[index][1] : undefined
   const ideas = byGrape ?? (style ? BY_STYLE[style] : undefined)
   if (!ideas) return undefined
   const ate = normalize(pairedWith ?? '')

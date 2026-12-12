@@ -21,6 +21,15 @@ test('unknown grapes, sparkling and dessert wines go by style', () => {
   assert.equal(builtInPairings('Xinomavro'), undefined)
 })
 
+test('a red grape made as a white or rosé goes by style, and white grapes also suit orange wine', () => {
+  assert.equal(builtInPairings('Grenache Blanc', 'white')[0].food, 'seafood')
+  assert.equal(builtInPairings('Grenache Blanc'), undefined, 'no style to fall back on')
+  assert.equal(builtInPairings('Syrah', 'rosé')[0].food, 'salads')
+  assert.equal(builtInPairings('Muscat Hamburg', 'rosé')[0].food, 'salads')
+  assert.equal(builtInPairings('Rkatsiteli', 'orange')[2].food, 'honey-roasted cashews')
+  assert.equal(builtInPairings('Syrah', 'red')[0].food, 'barbecue')
+})
+
 test('an idea for what the note was already paired with is left out', () => {
   assert.deepEqual(builtInPairings('Chardonnay', 'white', 'Lobster rolls').map((idea) => idea.food), ['roast chicken', 'buttered popcorn'])
 })
