@@ -37,7 +37,7 @@ export default function Home() {
       <section className="home-hero" aria-labelledby="hero-title">
         <ul className="hero-tags">
           <li>/ Software engineering</li>
-          <li>/ Curriculum design</li>
+          <li>/ Instructional design</li>
           <li>/ Education writing</li>
           <li>/ Wine notes</li>
         </ul>
@@ -84,7 +84,7 @@ export default function Home() {
                 <h2 id="about-title">Hi, I’m {site.name.split(' ')[0]}.</h2>
               </div>
               <p>
-                I’m a software engineer and a curriculum designer, and I love the places where the two meet. I spent five years as a software engineer at Microsoft, building the
+                I’m a software engineer and an instructional designer, and I love the places where the two meet. I spent five years as a software engineer at Microsoft, building the
                 checkout experiences behind Microsoft 365 and Copilot and serving as my team’s security point of contact. Now I’m in New York, studying Technology, Media, and
                 Learning for a Master of Education at Teachers College, Columbia University.
               </p>

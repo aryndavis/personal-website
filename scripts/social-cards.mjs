@@ -56,7 +56,7 @@ const cards = {
     <div class="path" style="color:#8be0c4">C:\\HOME \\ ARYNLYNN.COM</div>
     <div class="spark" style="left:520px;top:60px;font-size:34px">✦</div><div class="spark" style="left:600px;top:250px;font-size:22px">✦</div>
     <div class="win"><div class="bar"><span>readme.txt</span><span>_ □ ×</span></div>
-      <div class="body"><img src="${file('public/favicon.svg')}"><p>Software engineer.<br>Curriculum designer.<br>New York City.</p></div></div>
+      <div class="body"><img src="${file('public/favicon.svg')}"><p>Software engineer.<br>Instructional designer.<br>New York City.</p></div></div>
     <div class="name">${escape(site.shortName.replace(' ', '<br>')).replace('&lt;br&gt;', '<br>')}</div>
     <div class="roles">${escape(site.roles.join(' / '))}</div>
     <div class="url">arynlynn.com</div>
