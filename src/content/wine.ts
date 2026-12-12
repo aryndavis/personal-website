@@ -1,4 +1,5 @@
-import { tastingNotes, type TastingNote } from './tastingNotes'
+import { withBuiltInPairings } from './pairings'
+import { guessStyle, tastingNotes, type TastingNote } from './tastingNotes'
 import { isTextNote } from './textNote'
 import type { WinePost } from './types'
 import texted from './wine.texts.json'
@@ -209,4 +210,7 @@ export const guides: WinePost[] = [
 // Notes texted in (netlify/functions/sms.ts adds them to wine.texts.json). Anything malformed is skipped.
 export const textNotes: TastingNote[] = (texted as unknown[]).filter(isTextNote)
 
-export const winePosts: WinePost[] = [...tastingNotes([...handNotes, ...textNotes], guides.map((guide) => guide.slug)), ...guides]
+// Texted notes without pairing ideas of their own get the built-in ones for their grape or style (pairings.ts).
+const withPairings = (note: TastingNote) => withBuiltInPairings(note, note.style ?? guessStyle(note.wine, note.grape))
+
+export const winePosts: WinePost[] = [...tastingNotes([...handNotes, ...textNotes.map(withPairings)], guides.map((guide) => guide.slug)), ...guides]
