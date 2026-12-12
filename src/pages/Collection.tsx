@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import PixelIcon, { type IconName } from '../components/PixelIcon'
+import PageHero, { type Section } from '../components/PageHero'
+import { type IconName } from '../components/PixelIcon'
 import PixelWindow, { type Tone } from '../components/PixelWindow'
 import { useFocusReturn } from '../components/Popup'
 import PostDialog from '../components/PostDialog'
@@ -9,34 +10,6 @@ import { sections, type SectionKey } from '../site'
 
 // Every note color, in an order where neighbors never match; seven colors means repeats are rare.
 const noteTones: Tone[] = ['yellow', 'pink', 'mint', 'peach', 'lilac', 'lime', 'blue']
-
-type Section = { path: string; label: string; file: string }
-
-/** A section page's title, breadcrumb and readme window. */
-export function PageHero({ sectionKey, trail, headline, longTitle, intro, icon }: { sectionKey: SectionKey; trail: Section[]; headline: ReactNode; longTitle?: boolean; intro: ReactNode; icon: IconName }) {
-  return (
-    <section className="page-hero" aria-labelledby="page-title">
-      <p className="page-path">
-        <a href={href('/')}>C:\HOME</a>
-        {trail.map((step, i) => (
-          <span key={step.path}>
-            {' \\ '}
-            {i < trail.length - 1 ? <a href={href(step.path)}>{step.file.toUpperCase()}</a> : step.file.toUpperCase()}
-          </span>
-        ))}
-      </p>
-      <h1 id="page-title" className={longTitle ? 'mega long-title' : 'mega'}>
-        {headline}
-      </h1>
-      <PixelWindow title={`readme_${sectionKey}.txt`} tone="lilac" className="page-intro">
-        <div className="intro-row">
-          <PixelIcon name={icon} size={56} />
-          <div>{intro}</div>
-        </div>
-      </PixelWindow>
-    </section>
-  )
-}
 
 interface CollectionProps<T extends Entry> {
   sectionKey: SectionKey
