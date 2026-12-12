@@ -51,7 +51,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 | URL | Page | Content file |
 | --- | --- | --- |
 | `/` | About me (home) | `src/pages/Home.tsx` |
-| `/portfolio` | Portfolio: a folder for each track below | `src/pages/Sections.tsx` |
+| `/portfolio` | Portfolio: a folder for each track below | `src/pages/PortfolioHome.tsx` |
 | `/portfolio/curriculum` | Curriculum design case studies | `src/content/portfolio.ts` |
 | `/portfolio/software` | Software engineering projects | `src/content/portfolio.ts` |
 | `/education` | Education blog | `src/content/education.ts` |
@@ -64,7 +64,7 @@ Every project and post has its own address (for example `/portfolio/software/ary
 ## Editing content
 
 - **Name, email, tagline:** `src/site.ts`
-- **About me text:** `src/pages/Home.tsx`
+- **About me text:** `src/components/home/AboutWindow.tsx`
 - **Portfolio projects** (`src/content/portfolio.ts`) have a `track`: `'curriculum'` or `'software'`, which decides their page (`/portfolio/curriculum` or `/portfolio/software`). Track names and blurbs are in `portfolioTracks` in `src/site.ts`. Each track lists its projects in the order they appear in `portfolio.ts`, so move an entry up or down to reorder it. Curriculum case studies follow one outline: who it was for, goals, design decisions (ADDIE), my role, and how it went. An analysis of someone else's design (like the Duolingo Chess paper) has "The analysis" and "Redesign" in place of design decisions. Projects can add a `cover` image for the card and `links` (live site, code, or a file like a slide deck) as buttons in the pop-up. Put images in `public/images/portfolio/` and downloadable files (PDFs) in `public/files/`, linked as `/files/name.pdf`.
 - **Projects and posts:** add an object to the array in the matching `src/content/*.ts` file. Bodies are lists of blocks (`p`, `h`, `list`, `quote`, `image`, `code`, and `compare` for two images side by side, labeled Before and After); see `src/content/types.ts`. Content is rendered as text, never as raw HTML.
 - **Engineering notes posts** (`src/content/engineeringNotes.ts`) can show code: put each sample in its own file under `src/content/engineering-notes/<post>/` and import it with `?raw`, so it's shown exactly as written. Inline code in a paragraph is `{ text: 'wine help', code: true }`. Never put a real phone number, token or account ID in a post.
@@ -163,6 +163,20 @@ Anything after "notes:" becomes the post's extra notes.
 - `src/components/PixelWindow.tsx`: the pixel window frame. On the home page, windows can be dragged by their title bars (desktop with a mouse), minimized, and closed.
 - `src/components/PixelIcon.tsx`: pixel-art icons drawn from small character grids.
 - Fonts (Pixelify Sans, VT323) are bundled from npm via Fontsource, so nothing loads from a third party.
+
+## How the code is laid out
+
+Each component has its own file. Pages put components together; data and display helpers live outside them.
+
+- `src/pages/`: one file per page (`Home`, `PortfolioHome`, `PortfolioTrack`, `Education`, `EngineeringNotes`, `Wine`, `Bookshelf`). `Collection.tsx` is the shared list-plus-pop-up layout the section pages use, and `Sections.ts` gathers the section pages for the lazy loader in `src/pageModules.ts`.
+- `src/components/`: shared pieces (`PixelWindow`, `PixelIcon`, `PageHero`, `PostDialog`, `Popup`), plus a folder per page or feature:
+  - `home/`: one component per home-page window (`AboutWindow`, `FolderWindow`, `CurrentlyWindow`, `SchoolWindow`, `MailWindow`, and so on). `Home.tsx` only tracks which windows are closed.
+  - `project/`: a project's cover, facts and links.
+  - `post/`: a post's body, inline text and tags.
+  - `wine/`: the wine rack, its filters, bottles, tasting card and guide board; `display.ts` holds the labels and formatting.
+  - `bookshelf/`: the shelf, spines, covers and book pop-up.
+- `src/hooks/`: hooks shared by pages (`useWineAddress` keeps the wine filters in the address bar).
+- `src/content/`: the posts, projects and books, as typed data.
 
 ## Deploy on Netlify
 

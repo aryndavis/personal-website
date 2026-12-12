@@ -20,7 +20,7 @@ type Loaded = { [K in PageModule]: Awaited<ReturnType<(typeof loaders)[K]>> }
 /** The source file of each page module, for scripts/page-html.mjs to find its built file in Vite's manifest. */
 export const PAGE_SOURCES: Record<PageModule, string> = {
   home: 'src/pages/Home.tsx',
-  sections: 'src/pages/Sections.tsx',
+  sections: 'src/pages/Sections.ts',
   wine: 'src/pages/Wine.tsx',
   bookshelf: 'src/pages/Bookshelf.tsx',
   missing: 'src/pages/Missing.tsx',

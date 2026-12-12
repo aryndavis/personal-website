@@ -823,3 +823,6 @@ export const projects: Project[] = [
 
 /** One track's projects, in the order they're listed above. */
 export const projectsIn = (track: Track) => projects.filter((project) => project.track === track)
+
+/** Whether a track has a project with this slug (if not, the address may be an old one that moved). */
+export const inTrack = (track: Track, slug: string) => projectsIn(track).some((project) => project.slug === slug)
