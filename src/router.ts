@@ -58,6 +58,8 @@ export function opensInApp(host: string, address: string) {
 
 const host = () => window.location.hostname
 const readRoute = () => appPathOn(host(), window.location.pathname)
+/** The app path of the address in the address bar. */
+export const currentRoute = readRoute
 const isFullAddress = (link: string) => /^https?:\/\//.test(link)
 
 /** Moves to an app path: in place on this domain, or a full page load on the other one. */

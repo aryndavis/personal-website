@@ -259,6 +259,34 @@ ${links}
 }
 
 /** Served by Netlify for addresses that don't exist (with a 404 status); the app shows its "not found" page. */
+/**
+ * Asks the browser for a page's own files (its section's code and content) right away, alongside the main
+ * script, instead of after the main script has run and asked for them.
+ */
+export function withPreloads(html, files) {
+  if (!files.length) return html
+  const links = files.map((file) => `<link rel="modulepreload" crossorigin href="/${escape(file)}" />`).join('\n    ')
+  return replaceOnce(html, /\n\s*<\/head>/, (end) => `\n    ${links}${end}`, 'end of head')
+}
+
+/**
+ * The built files a page module needs that the main script doesn't already load: the module's own file and the
+ * files it imports, from Vite's manifest.
+ */
+export function filesFor(manifest, source) {
+  const shell = new Set()
+  const collect = (key, into) => {
+    const chunk = manifest[key]
+    if (!chunk || into.has(chunk.file)) return
+    into.add(chunk.file)
+    for (const imported of chunk.imports ?? []) collect(imported, into)
+  }
+  collect('index.html', shell)
+  const files = new Set()
+  collect(source, files)
+  return [...files].filter((file) => !shell.has(file))
+}
+
 export function notFoundPage(template) {
   let html = writeTags(template, previewTags(undefined))
   html = replaceOnce(html, /\s*<link rel="canonical" href="[^"]*" \/>/, '\n    <meta name="robots" content="noindex" />', 'canonical link')

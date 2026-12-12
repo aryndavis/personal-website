@@ -106,6 +106,9 @@ export function PortfolioHome() {
   )
 }
 
+/** Whether a track has a project with this slug (if not, the address may be an old one that moved). */
+export const inTrack = (track: Track, slug: string) => projectsIn(track).some((project) => project.slug === slug)
+
 /** /portfolio/curriculum and /portfolio/software. */
 export function PortfolioTrackPage({ track, slug }: { track: Track; slug?: string }) {
   const curriculum = track === 'curriculum'

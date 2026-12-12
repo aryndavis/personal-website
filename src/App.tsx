@@ -1,59 +1,72 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import Header from './components/Header'
 import HoloBackground from './components/HoloBackground'
-import Home from './pages/Home'
-import NotFound from './pages/NotFound'
-import BookshelfPage from './pages/Bookshelf'
-import { EngineeringNotesPage, EducationPage, PortfolioHome, PortfolioTrackPage } from './pages/Sections'
-import WinePage from './pages/Wine'
-import { href, redirect, useRoute } from './router'
+import { moduleFor, usePage } from './pageModules'
 import { showLinkPreview } from './linkPreview'
-import { movedTo, pageAt } from './routes'
-import { bookshelf, portfolioTracks, sections, site } from './site'
+import { portfolioTracks, sections, site } from './site'
+import { href, useRoute } from './router'
 import type { Track } from './content/types'
 
 const marquee = '✦ stay curious ✦ take the long way ✦ pour something interesting'
 
-// Keyed by each section's first path segment (from site.ts), like the router's list of sections.
-const pages = {
-  [sections.education.path.slice(1)]: EducationPage,
-  [sections.engineering.path.slice(1)]: EngineeringNotesPage,
-  [sections.wine.path.slice(1)]: WinePage,
-  [bookshelf.path.slice(1)]: BookshelfPage,
-}
+/** The page for an app path, once its module has loaded (undefined while it loads). */
+function usePageFor(route: string) {
+  const key = moduleFor(route)
+  const home = usePage('home')
+  const sectionsPage = usePage('sections')
+  const wine = usePage('wine')
+  const shelf = usePage('bookshelf')
+  const missing = usePage('missing')
+  const [, top, ...parts] = route.split('/')
+  const [slug, ...rest] = parts
+  const notFound = missing && <missing.default route={route} />
 
-/** /portfolio, /portfolio/<track> and /portfolio/<track>/<slug>. */
-function portfolioPage(parts: string[]) {
-  const [track, slug, ...rest] = parts
-  if (track === undefined) return <PortfolioHome />
-  if (!Object.hasOwn(portfolioTracks, track) || rest.length) return undefined
-  return <PortfolioTrackPage track={track as Track} slug={slug} />
+  if (key === 'home') return home && <home.default />
+  if (key === 'sections') {
+    if (!sectionsPage) return undefined
+    if (top === 'portfolio') {
+      const [track, projectSlug, ...more] = parts
+      if (track === undefined) return <sectionsPage.PortfolioHome />
+      if (!Object.hasOwn(portfolioTracks, track) || more.length) return notFound
+      const trackPage = <sectionsPage.PortfolioTrackPage track={track as Track} slug={projectSlug} />
+      // A project under the other track's address moved there; anything else gets the track's own "missing" note.
+      if (projectSlug && !sectionsPage.inTrack(track as Track, projectSlug)) return missing && <missing.default route={route} fallback={trackPage} />
+      return trackPage
+    }
+    if (rest.length) return notFound
+    const Page = top === sections.education.path.slice(1) ? sectionsPage.EducationPage : sectionsPage.EngineeringNotesPage
+    return <Page slug={slug} />
+  }
+  if (key === 'wine') return rest.length ? notFound : wine && <wine.default slug={slug} />
+  if (key === 'bookshelf') return rest.length ? notFound : shelf && <shelf.default slug={slug} />
+  return notFound
 }
 
 export default function App() {
-  const current = useRoute()
-  // An old project address shows its new page right away; the effect below fixes the address bar.
-  const moved = movedTo(current)
-  const route = moved ?? current
-  const [, top, ...parts] = route.split('/')
-  const [slug, ...rest] = parts
-  const Page = Object.hasOwn(pages, top) && rest.length === 0 ? pages[top as keyof typeof pages] : undefined
-  const page = route === '/' ? <Home /> : top === 'portfolio' ? portfolioPage(parts) : Page && <Page slug={slug} />
+  const route = useRoute()
+  const page = usePageFor(route)
+  const [, top, slug] = route.split('/')
   // The portfolio's tracks count as their own sections (under /portfolio, `slug` is the track).
   const sectionKey = top === 'portfolio' ? `${top}/${slug ?? ''}` : top
-
-  useEffect(() => {
-    if (moved) redirect(moved)
-  }, [moved])
 
   // Scroll to the top only when moving between sections, not when opening a pop-up.
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [sectionKey])
 
-  // Each page and post has its own title and link preview (the same ones its prerendered page shows).
+  // Each page and post has its own title and link preview (the same ones its prerendered page shows). The first
+  // page already has them, so the page list (which needs every post) loads only once you move around.
+  const first = useRef(true)
   useEffect(() => {
-    showLinkPreview(pageAt(route))
+    if (first.current) {
+      first.current = false
+      return
+    }
+    let current = true
+    import('./pages/Missing').then(({ pageAt }) => current && showLinkPreview(pageAt(route)))
+    return () => {
+      current = false
+    }
   }, [route])
 
   return (
@@ -71,7 +84,7 @@ export default function App() {
       <HoloBackground />
       <Header route={route} />
       <main id="main" tabIndex={-1}>
-        {page ?? <NotFound />}
+        {page}
       </main>
       <footer className="site-footer">
         <span>

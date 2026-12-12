@@ -37,7 +37,8 @@ const developmentHeaders = {
 export default defineConfig({
   plugins: [react()],
   // Emit every asset as a file so the production CSP never needs data: URIs.
-  build: { assetsInlineLimit: 0 },
+  // The manifest tells scripts/prerender.mjs which files each page needs, so its HTML can ask for them up front.
+  build: { assetsInlineLimit: 0, manifest: true },
   server: { headers: developmentHeaders, strictPort: true },
   preview: { headers: securityHeaders },
 })
