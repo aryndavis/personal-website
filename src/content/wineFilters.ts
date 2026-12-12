@@ -1,7 +1,8 @@
-// The wine rack's filters: tasting-note families, body, Old World vs. New World, and price.
+// The wine rack's filters: shelves (buy again, under $20, top rated), style, tasting-note families, body, grape,
+// Old World vs. New World, country, and price. Filters can live in the address (?style=white&price=$$).
 // Each bottle is sorted into these from what's already on its card, so a new note needs nothing extra.
 import { flavorIcon, normalize, type FlavorIcon } from '../components/flavorIcons.ts'
-import { PRICES, type Body, type WineDetails, type WinePrice } from './types.ts'
+import { PRICES, type Body, type WineDetails, type WinePrice, type WineStyle } from './types.ts'
 
 export const FAMILIES = ['fresh', 'floral', 'stone', 'red', 'rich', 'earthy'] as const
 export type Family = (typeof FAMILIES)[number]
@@ -104,16 +105,130 @@ export function worldOf(region?: string): World | undefined {
 
 export { PRICES }
 
-export type Filters = { families: Family[]; bodies: BodyGroup[]; worlds: World[]; prices: WinePrice[] }
-export const NO_FILTERS: Filters = { families: [], bodies: [], worlds: [], prices: [] }
+export const STYLES: WineStyle[] = ['red', 'white', 'rosé', 'orange', 'sparkling', 'dessert']
+
+// Shelves: quick picks. Unlike the other kinds, choosing two narrows (buy again AND top rated).
+export const SHELVES = ['again', 'cheap', 'top'] as const
+export type Shelf = (typeof SHELVES)[number]
+export const SHELF_LABEL: Record<Shelf, string> = { again: '♥ Would buy again', cheap: 'Under $20', top: 'Top rated' }
+const onShelf: Record<Shelf, (wine: WineDetails) => boolean> = {
+  again: (wine) => wine.buyAgain === 'yes',
+  cheap: (wine) => wine.price === '$',
+  top: (wine) => (wine.rating ?? 0) >= 4,
+}
+
+// Country names, and places often written without their country. Checked from the last part of the region back,
+// so "Mosel, Germany" is Germany and "Santa Barbara County, California" is the United States.
+const COUNTRIES: Record<string, string> = {
+  france: 'France', italy: 'Italy', spain: 'Spain', portugal: 'Portugal', germany: 'Germany', austria: 'Austria',
+  greece: 'Greece', hungary: 'Hungary', croatia: 'Croatia', slovenia: 'Slovenia', switzerland: 'Switzerland',
+  romania: 'Romania', bulgaria: 'Bulgaria', moldova: 'Moldova', armenia: 'Armenia', cyprus: 'Cyprus', lebanon: 'Lebanon',
+  israel: 'Israel', england: 'England', turkey: 'Turkey', luxembourg: 'Luxembourg', macedonia: 'North Macedonia',
+  usa: 'United States', 'united states': 'United States', canada: 'Canada', mexico: 'Mexico', chile: 'Chile',
+  argentina: 'Argentina', uruguay: 'Uruguay', brazil: 'Brazil', australia: 'Australia', 'new zealand': 'New Zealand',
+  'south africa': 'South Africa', china: 'China', japan: 'Japan', korea: 'South Korea', 'south korea': 'South Korea',
+  vietnam: 'Vietnam', india: 'India', thailand: 'Thailand',
+}
+const PLACES: Record<string, string> = {
+  ...Object.fromEntries(['bordeaux', 'burgundy', 'bourgogne', 'champagne', 'loire', 'rhone', 'alsace', 'jura', 'beaujolais', 'provence', 'languedoc', 'chablis'].map((p) => [p, 'France'])),
+  ...Object.fromEntries(['piedmont', 'piemonte', 'barolo', 'barbaresco', 'tuscany', 'toscana', 'chianti', 'veneto', 'sicily', 'etna'].map((p) => [p, 'Italy'])),
+  ...Object.fromEntries(['rioja', 'ribera del duero', 'priorat', 'rias baixas', 'jerez'].map((p) => [p, 'Spain'])),
+  ...Object.fromEntries(['douro', 'vinho verde'].map((p) => [p, 'Portugal'])),
+  ...Object.fromEntries(['mosel', 'rheingau', 'pfalz'].map((p) => [p, 'Germany'])),
+  wachau: 'Austria', tokaj: 'Hungary', tokaji: 'Hungary', santorini: 'Greece', kakheti: 'Georgia', dalmatia: 'Croatia', bekaa: 'Lebanon',
+  ...Object.fromEntries([
+    'california', 'oregon', 'washington', 'new york', 'finger lakes', 'virginia', 'texas', 'napa', 'sonoma', 'paso robles',
+    'santa barbara', 'willamette', 'new england', 'columbia valley', 'long island', 'hudson valley', 'michigan', 'ohio',
+    'pennsylvania', 'new jersey', 'north carolina', 'colorado', 'arizona', 'new mexico', 'idaho', 'missouri', 'vermont',
+    'massachusetts', 'maryland', 'florida', 'south carolina',
+  ].map((p) => [p, 'United States'])),
+  ontario: 'Canada', 'british columbia': 'Canada', mendoza: 'Argentina', barossa: 'Australia', marlborough: 'New Zealand',
+  stellenbosch: 'South Africa', ningxia: 'China', hebei: 'China',
+}
+
+const KNOWN: Record<string, string> = { ...COUNTRIES, ...PLACES }
+const PLACE_NAMES = Object.keys(KNOWN).sort((a, b) => b.length - a.length)
+
+/** The country a region names, or undefined if it isn't one we know. "Georgia" follows worldOf (country or US state). */
+export function countryOf(region?: string): string | undefined {
+  if (!region) return undefined
+  const parts = region.split(',').map((part) => ` ${normalize(part)} `).reverse()
+  for (const part of parts) {
+    if (part === ' georgia ') return worldOf(region) === 'new' ? 'United States' : 'Georgia'
+    // Longest name first, across countries and places, so "New Mexico" isn't Mexico and "New England" isn't England.
+    const hit = PLACE_NAMES.find((place) => part.includes(` ${place} `))
+    if (hit) return KNOWN[hit]
+  }
+  return undefined
+}
+
+/** A grape as a filter value: case and spacing don't matter. */
+export const grapeKey = (grape: string) => grape.trim().toLowerCase()
+
+export type Filters = {
+  shelves: Shelf[]
+  styles: WineStyle[]
+  families: Family[]
+  bodies: BodyGroup[]
+  grapes: string[]
+  worlds: World[]
+  countries: string[]
+  prices: WinePrice[]
+}
+export const NO_FILTERS: Filters = { shelves: [], styles: [], families: [], bodies: [], grapes: [], worlds: [], countries: [], prices: [] }
+
+// The address names for each kind (?style=white&price=$$), and the values each accepts.
+const PARAM: Record<keyof Filters, string> = {
+  shelves: 'shelf', styles: 'style', families: 'flavor', bodies: 'body', grapes: 'grape', worlds: 'world', countries: 'country', prices: 'price',
+}
+
+/** Filters from an address's query string. Unknown names and values are ignored. */
+export function filtersFromSearch(search: string): Filters {
+  const params = new URLSearchParams(search)
+  // Fixed choices can share one parameter (?style=red,white). Grapes and countries repeat it instead
+  // (?grape=Grenache, Syrah&grape=Gamay), since a name can have a comma in it.
+  const read = <T extends string>(kind: keyof Filters, allowed?: readonly T[]) =>
+    params
+      .getAll(PARAM[kind])
+      .flatMap((value) => (allowed ? value.split(',') : [value]))
+      .map((value) => value.trim())
+      .filter((value): value is T => Boolean(value) && (!allowed || allowed.includes(value as T)))
+  return {
+    shelves: read('shelves', SHELVES),
+    styles: read('styles', STYLES),
+    families: read('families', FAMILIES),
+    bodies: read('bodies', BODIES),
+    grapes: [...new Set(read('grapes').map(grapeKey))].slice(0, 20),
+    worlds: read('worlds', WORLDS),
+    countries: [...new Set(read('countries').map((value) => value.slice(0, 60)))].slice(0, 20),
+    prices: read('prices', PRICES),
+  }
+}
+
+/** The query string for some filters ('' when none are chosen), e.g. "?style=white&price=%24%24". */
+export function searchFromFilters(filters: Filters): string {
+  const params = new URLSearchParams()
+  for (const kind of Object.keys(PARAM) as (keyof Filters)[]) {
+    if (!filters[kind].length) continue
+    if (kind === 'grapes' || kind === 'countries') for (const value of filters[kind]) params.append(PARAM[kind], value)
+    else params.set(PARAM[kind], filters[kind].join(','))
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
 
 /**
  * Whether a bottle shows. Each kind of filter narrows the rack (floral AND light), while choices within one
- * kind widen it (floral OR earthy). A kind with nothing chosen lets everything through.
+ * kind widen it (floral OR earthy). Shelves are the exception: each one narrows. A kind with nothing chosen lets
+ * everything through.
  */
 export function matches(wine: WineDetails, filters: Filters): boolean {
   const families = familiesOf(wine)
   return (
+    filters.shelves.every((shelf) => onShelf[shelf](wine)) &&
+    (!filters.styles.length || (wine.style !== undefined && filters.styles.includes(wine.style))) &&
+    (!filters.grapes.length || filters.grapes.includes(grapeKey(wine.grape))) &&
+    (!filters.countries.length || filters.countries.includes(countryOf(wine.region)!)) &&
     (!filters.families.length || filters.families.some((family) => families.has(family))) &&
     (!filters.bodies.length || filters.bodies.includes(bodyGroup(wine.body)!)) &&
     (!filters.worlds.length || filters.worlds.includes(worldOf(wine.region)!)) &&
