@@ -41,7 +41,7 @@ test('the plain-HTML header matches the app’s header (src/components/Header.ts
   assert.ok(header, 'index.html has the header')
   assert.match(header, new RegExp(`class="wordmark" href="${site.url}/" aria-label="${site.name}, home">${site.shortName}<`))
   assert.ok(header.includes(`<span>${site.roles.join(' / ')}</span>`), 'roles')
-  assert.ok(header.includes(`</span> ${site.status}</span>`), 'status')
+  assert.ok(!header.includes('status-line'), 'no status line')
   assert.ok(header.includes(`href="mailto:${site.email}"`), 'email')
   const nav = [...header.matchAll(/<nav[\s\S]*?<\/nav>/g)][0][0]
   const links = [...nav.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text])
