@@ -22,7 +22,7 @@ export default function AboutWindow({ onClose }: { onClose: () => void }) {
       </p>
       <p>
         My creative hobbies are often integrated with technology. I still build things for fun, like a library catalog for my books and a scrapbook closet that cuts my
-        clothes out of photos, and as a creative technologist, I explore how to use web design and development to communicate my creative ideas and projects. This site has
+        clothes out of photos. As a creative technologist, I explore how to use web design and development to communicate my creative ideas and projects. This site has
         rooms for all of it. Pick a folder below or use the menu up top.
       </p>
       <ul className="quick-facts">
