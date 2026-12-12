@@ -7,7 +7,7 @@
 //    it away. The preview, and so the code, only ever goes to the owner's real phone, so someone faking the
 //    owner's number can't confirm a post blindly. Three wrong codes discard the preview, so it can't be guessed.
 import { guessStyle, type TastingNote } from '../../src/content/tastingNotes.ts'
-import { TEXT_TEMPLATE, editTextNote, isEditText, isTextNote, parseTextNote } from '../../src/content/textNote.ts'
+import { MAX_TEXT_LENGTH, TEXT_TEMPLATE, editTextNote, isEditText, isTextNote, parseTextNote } from '../../src/content/textNote.ts'
 import { isFromTwilio, twiml } from './twilio.ts'
 
 export interface Store {
@@ -34,6 +34,8 @@ export interface SmsDeps {
   publish(note: TastingNote, message: string): Promise<void>
   /** The link a new note will get, given the texted notes already published. */
   slugFor(note: TastingNote, published: TastingNote[]): string
+  /** Downloads a text attachment from Twilio (a long text the phone sent as a picture message). */
+  readAttachment(url: string, accountSid: string): Promise<string>
   now(): Date
 }
 
@@ -46,6 +48,9 @@ const MAX_TEXTS_PER_DAY = 60
 const MAX_POSTS_PER_DAY = 10
 const MAX_REQUEST_BYTES = 16_000
 const MAX_WRONG_CODES = 3
+// A long text the phone turned into a picture message can carry more than one SMS (1,600 characters) holds.
+const MAX_ATTACHED_TEXT = 6000
+const MAX_ATTACHMENTS = 10
 
 /** A random 4-digit code for a preview, e.g. "0427". */
 export function newCode(): string {
@@ -113,6 +118,9 @@ const newId = (deps: SmsDeps) => `${deps.now().getTime()}-${Math.random().toStri
 const EDIT_HELP =
   'To change a preview before posting, text just the lines to change, like "price: $$". Use name:, grape: or year: to fix the first line, and leave a label blank to remove it.'
 
+const LONG_TEXT_LOST =
+  'That was long enough that your phone sent it as a picture message, and I couldn’t open it. Send it without the notes, then text the notes on their own, starting with "notes:".'
+
 const NOTHING_WAITING = 'There’s nothing waiting to post (previews expire after an hour). Text a note starting with "wine:".'
 
 async function bump(store: Store, key: string): Promise<number> {
@@ -143,10 +151,12 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
   }
 
   try {
-    const response = await respond(params, deps)
+    const incoming: Partial<Incoming> = {}
+    const response = await respond(params, deps, incoming)
     // The reply's opening words (never the code), so a missing reply can be traced to Twilio's side.
     const reply = (await response.clone().text()).match(/<Message>([\s\S]*)<\/Message>/)?.[1] ?? ''
-    console.log(`sms: replied ${JSON.stringify({ chars: reply.length, opening: reply.slice(0, 40).replace(/\d{4}/g, '####'), messageSid: params.MessageSid })}`)
+    const details = { chars: reply.length, opening: reply.slice(0, 40).replace(/\d{4}/g, '####'), media: incoming.media ?? 0, attached: incoming.attached ?? false, messageSid: params.MessageSid }
+    console.log(`sms: replied ${JSON.stringify(details)}`)
     return response
   } catch (error) {
     // Storage or another service failed: say so instead of leaving the texter with no reply.
@@ -155,13 +165,72 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
   }
 }
 
-/** Handles a text from the owner (already checked: signed by Twilio, from the allowed number). */
-async function respond(params: Record<string, string>, deps: SmsDeps): Promise<Response> {
+/** What the owner sent: the text itself, plus any text attachments, and how many attachments came with it. */
+interface Incoming {
+  body: string
+  media: number
+  /** True when text came from an attachment, so the longer limit applies. */
+  attached: boolean
+  /** True when there was a text attachment that couldn't be downloaded. */
+  unreadable: boolean
+}
+
+/** Only Twilio's own media addresses are fetched, with the account's credentials. */
+const isTwilioMedia = (url: string) => {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && parsed.hostname === 'api.twilio.com'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Phones send a long text as a picture message with the writing attached as a .txt file, and the message body
+ * comes through empty. This reads those attachments back into the text.
+ */
+async function incomingText(params: Record<string, string>, deps: SmsDeps): Promise<Incoming> {
+  const media = Math.min(Number(params.NumMedia) || 0, MAX_ATTACHMENTS)
+  const urls = Array.from({ length: media }, (_, i) => i)
+    .filter((i) => /^text\/plain\b/i.test(params[`MediaContentType${i}`] ?? '') && isTwilioMedia(params[`MediaUrl${i}`] ?? ''))
+    .map((i) => params[`MediaUrl${i}`])
+  // Downloaded side by side, so a few attachments can't add up past the function's time limit.
+  const texts = await Promise.all(
+    urls.map((url) =>
+      deps.readAttachment(url, params.AccountSid ?? '').then(
+        (text) => text.trim().slice(0, MAX_ATTACHED_TEXT + 1),
+        (error) => {
+          console.error(`sms: couldn't read an attachment: ${(error as Error)?.message ?? String(error)}`)
+          return null
+        },
+      ),
+    ),
+  )
+  const read = texts.filter((text): text is string => text !== null)
+  return {
+    body: [(params.Body ?? '').trim(), ...read].filter(Boolean).join('\n'),
+    media,
+    attached: read.length > 0,
+    unreadable: read.length < texts.length,
+  }
+}
+
+/**
+ * Handles a text from the owner (already checked: signed by Twilio, from the allowed number). `seen` is filled in
+ * with what came in, for the log.
+ */
+async function respond(params: Record<string, string>, deps: SmsDeps, seen: Partial<Incoming>): Promise<Response> {
   const today = dateIn(deps.timeZone, deps.now())
+  // Counted before downloading anything, so the daily limit also caps attachment downloads.
   if ((await bump(deps.store, `texts/${today}`)) > MAX_TEXTS_PER_DAY) return twiml()
   if (!deps.publishing) return twiml('Posting by text is turned off right now.')
 
-  const body = (params.Body ?? '').trim()
+  const incoming = await incomingText(params, deps)
+  Object.assign(seen, incoming)
+  const { body } = incoming
+  const maxLength = incoming.attached ? MAX_ATTACHED_TEXT : MAX_TEXT_LENGTH
+  if (incoming.unreadable && !body) return twiml(LONG_TEXT_LOST)
+  if (!body) return twiml(incoming.media ? 'I got a picture but no text. Tasting notes have to come as a typed or pasted text.' : 'That text came through empty. Try sending it again.')
   const command = body.toLowerCase().replace(/[.!\s]+$/g, '')
 
   if (command === 'help' || command === 'wine help') return twiml(`Text a tasting note like this (only the first line is required):\n\n${TEXT_TEMPLATE}\n\n${EDIT_HELP}`)
@@ -230,7 +299,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
 
   if (/^wine\b/i.test(body)) {
     const waiting = await waitingNote(deps)
-    const result = parseTextNote(body, today)
+    const result = parseTextNote(body, today, maxLength)
     // A failed new note leaves a waiting preview alone; say so, since "wine:" may have been meant as an edit.
     if (!result.ok) return twiml(waiting && !waiting.posting ? `${result.error} Your waiting preview is unchanged (use "name:" to rename it).` : result.error)
     const code = newCode()
@@ -243,7 +312,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
     if (!pending || pending.posting || (await deps.store.get(POSTED)) === pending.id) {
       return twiml(pending ? 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.' : NOTHING_WAITING)
     }
-    const result = editTextNote(pending.note, body, today)
+    const result = editTextNote(pending.note, body, today, maxLength)
     if (!result.ok) return twiml(`${result.error} Your preview is unchanged.`)
     // Editing restarts the hour, so a long back-and-forth doesn't expire mid-edit.
     const code = pending.code ?? newCode()

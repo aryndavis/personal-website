@@ -42,6 +42,13 @@ export default async (request: Request) => {
       const posts = tastingNotes([...handNotes, ...published, note], guides.map((guide) => guide.slug))
       return posts.at(-1)!.slug
     },
+    // Twilio's media addresses need the account's credentials; the download is capped in time and size.
+    readAttachment: async (url, accountSid) => {
+      const auth = btoa(`${accountSid}:${env('TWILIO_AUTH_TOKEN')}`)
+      const response = await fetch(url, { headers: { authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(5000) })
+      if (!response.ok) throw new Error(`Twilio media answered ${response.status}`)
+      return (await response.text()).slice(0, 20_000)
+    },
     now: () => new Date(),
   })
 }
