@@ -146,17 +146,18 @@ const PLACES: Record<string, string> = {
   stellenbosch: 'South Africa', ningxia: 'China', hebei: 'China',
 }
 
+const KNOWN: Record<string, string> = { ...COUNTRIES, ...PLACES }
+const PLACE_NAMES = Object.keys(KNOWN).sort((a, b) => b.length - a.length)
+
 /** The country a region names, or undefined if it isn't one we know. "Georgia" follows worldOf (country or US state). */
 export function countryOf(region?: string): string | undefined {
   if (!region) return undefined
   const parts = region.split(',').map((part) => ` ${normalize(part)} `).reverse()
   for (const part of parts) {
     if (part === ' georgia ') return worldOf(region) === 'new' ? 'United States' : 'Georgia'
-    for (const table of [COUNTRIES, PLACES]) {
-      // Longest name first, so "new zealand" wins over a shorter name inside it.
-      const hit = Object.keys(table).sort((a, b) => b.length - a.length).find((place) => part.includes(` ${place} `))
-      if (hit) return table[hit]
-    }
+    // Longest name first, across countries and places, so "New Mexico" isn't Mexico and "New England" isn't England.
+    const hit = PLACE_NAMES.find((place) => part.includes(` ${place} `))
+    if (hit) return KNOWN[hit]
   }
   return undefined
 }
@@ -184,8 +185,14 @@ const PARAM: Record<keyof Filters, string> = {
 /** Filters from an address's query string. Unknown names and values are ignored. */
 export function filtersFromSearch(search: string): Filters {
   const params = new URLSearchParams(search)
+  // Fixed choices can share one parameter (?style=red,white). Grapes and countries repeat it instead
+  // (?grape=Grenache, Syrah&grape=Gamay), since a name can have a comma in it.
   const read = <T extends string>(kind: keyof Filters, allowed?: readonly T[]) =>
-    params.getAll(PARAM[kind]).flatMap((value) => value.split(',')).map((value) => value.trim()).filter((value): value is T => Boolean(value) && (!allowed || allowed.includes(value as T)))
+    params
+      .getAll(PARAM[kind])
+      .flatMap((value) => (allowed ? value.split(',') : [value]))
+      .map((value) => value.trim())
+      .filter((value): value is T => Boolean(value) && (!allowed || allowed.includes(value as T)))
   return {
     shelves: read('shelves', SHELVES),
     styles: read('styles', STYLES),
@@ -201,7 +208,11 @@ export function filtersFromSearch(search: string): Filters {
 /** The query string for some filters ('' when none are chosen), e.g. "?style=white&price=%24%24". */
 export function searchFromFilters(filters: Filters): string {
   const params = new URLSearchParams()
-  for (const kind of Object.keys(PARAM) as (keyof Filters)[]) if (filters[kind].length) params.set(PARAM[kind], filters[kind].join(','))
+  for (const kind of Object.keys(PARAM) as (keyof Filters)[]) {
+    if (!filters[kind].length) continue
+    if (kind === 'grapes' || kind === 'countries') for (const value of filters[kind]) params.append(PARAM[kind], value)
+    else params.set(PARAM[kind], filters[kind].join(','))
+  }
   const query = params.toString()
   return query ? `?${query}` : ''
 }

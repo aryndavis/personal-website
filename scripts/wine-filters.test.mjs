@@ -60,6 +60,7 @@ test('countries come from the region, even when it only names a place', () => {
     ['Mosel, Germany', 'Germany'], ['Kakheti', 'Georgia'], ['Kakheti, Georgia', 'Georgia'], ['Dahlonega, Georgia', 'United States'],
     ['Santa Barbara County, California', 'United States'], ['Fengjiashan, Qinhuangdao, Hebei, China', 'China'],
     ['Điện Biên, Vietnam', 'Vietnam'], ['Marlborough', 'New Zealand'], ['Barolo, Piedmont', 'Italy'], ['Somewhere', undefined], [undefined, undefined],
+    ['Santa Fe, New Mexico', 'United States'], ['New England', 'United States'], ['Lebanon, Ohio', 'United States'], ['Bekaa Valley, Lebanon', 'Lebanon'],
   ]) assert.equal(countryOf(region), country, region)
 })
 
@@ -84,4 +85,11 @@ test('filters round-trip through the address; unknown names and values are ignor
   assert.equal(searchFromFilters(NO_FILTERS), '')
   assert.deepEqual(filtersFromSearch('?style=purple,white&price=$$$$$&shelf=nope&flavor=floral&utm_source=x'), { ...NO_FILTERS, styles: ['white'], families: ['floral'] })
   assert.deepEqual(filtersFromSearch('?style=white&price=$$'), { ...NO_FILTERS, styles: ['white'], prices: ['$$'] }, 'the address form from the issue works')
+})
+
+test('grape and country names with commas survive the address', () => {
+  const filters = { ...NO_FILTERS, grapes: ['grenache, syrah', 'gamay'], countries: ['United States'], styles: ['red', 'white'] }
+  const search = searchFromFilters(filters)
+  assert.deepEqual(filtersFromSearch(search), filters)
+  assert.match(search, /style=red%2Cwhite/)
 })
