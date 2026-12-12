@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flavorIcon } from '../components/flavorIcons'
 import PixelIcon, { type IconName } from '../components/PixelIcon'
 import PixelWindow from '../components/PixelWindow'
@@ -9,16 +9,25 @@ import { BODY, LEVEL, SWEETNESS, meterFill, formatDate, newestFirst, type BuyAga
 import { everyday } from '../content/everyday'
 import { winePosts } from '../content/wine'
 import {
-  BODIES, BODY_LABEL, FAMILIES, FAMILY_LABEL, NO_FILTERS, PRICES, WORLDS, WORLD_LABEL,
-  bodyGroup, familiesOf, matches, worldOf, type Filters,
+  BODIES, BODY_LABEL, FAMILIES, FAMILY_LABEL, NO_FILTERS, PRICES, SHELF_LABEL, SHELVES, STYLES, WORLDS, WORLD_LABEL,
+  bodyGroup, countryOf, familiesOf, filtersFromSearch, grapeKey, matches, searchFromFilters, worldOf, type Filters,
 } from '../content/wineFilters'
 import { href } from '../router'
 import { newsletterSubscribeUrl, sections, wineNewsletter } from '../site'
 
 const section = sections.wine
+const STYLE_LABEL = Object.fromEntries(STYLES.map((style) => [style, style[0].toUpperCase() + style.slice(1)])) as Record<WineStyle, string>
+
+// The cellar list: everything, or just tasting notes or guides (?show=tasting, ?show=guide).
+const LISTINGS = ['all', 'tasting', 'guide'] as const
+type Listing = (typeof LISTINGS)[number]
+const LISTING_LABEL: Record<Listing, string> = { all: 'Everything', tasting: 'Tasting notes', guide: 'Guides' }
+const listingFromSearch = (search: string): Listing => {
+  const show = new URLSearchParams(search).get('show')
+  return LISTINGS.find((choice) => choice === show) ?? 'all'
+}
 const postLink = (post: WinePost) => href(`${section.path}/${post.slug}`)
 
-const STYLES: WineStyle[] = ['red', 'white', 'rosé', 'orange', 'sparkling', 'dessert']
 // CSS class names can't rely on accents.
 const styleClass = (style?: WineStyle) => `bottle-${style === 'rosé' ? 'rose' : (style ?? 'unknown')}`
 
@@ -254,13 +263,20 @@ function FilterGroup<T extends string>({ label, options, labels, chosen, onToggl
 }
 
 /**
- * Filters for the rack: tasting-note families, body, Old vs. New World and price. Bottles that don't match fade
- * out in place, so the rack keeps its shape.
+ * Filters for the rack: shelves, style, tasting-note families, body, grape, Old vs. New World, country and price.
+ * Bottles that don't match fade out in place, so the rack keeps its shape.
  */
 function RackFilters({ bottles, filters, active, setFilters }: { bottles: WinePost[]; filters: Filters; active: boolean; setFilters: (filters: Filters) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const wines = bottles.map((post) => post.wine!)
+  // Each grape once, named the way its first bottle spells it.
+  const grapeNames: Record<string, string> = {}
+  for (const wine of wines) grapeNames[grapeKey(wine.grape)] ??= wine.grape
   const present = {
+    shelves: SHELVES.filter((shelf) => wines.some((wine) => matches(wine, { ...NO_FILTERS, shelves: [shelf] }))),
+    styles: STYLES.filter((style) => wines.some((wine) => wine.style === style)),
+    grapes: Object.keys(grapeNames).sort((a, b) => grapeNames[a].localeCompare(grapeNames[b])),
+    countries: [...new Set(wines.map((wine) => countryOf(wine.region)).filter((country): country is string => Boolean(country)))].sort(),
     families: FAMILIES.filter((family) => wines.some((wine) => familiesOf(wine).has(family))),
     bodies: BODIES.filter((body) => wines.some((wine) => bodyGroup(wine.body) === body)),
     worlds: WORLDS.filter((world) => wines.some((wine) => worldOf(wine.region) === world)),
@@ -279,9 +295,13 @@ function RackFilters({ bottles, filters, active, setFilters }: { bottles: WinePo
   }
   return (
     <div className="rack-filters" ref={box}>
+      <FilterGroup label="Shelves" options={present.shelves} labels={SHELF_LABEL} chosen={filters.shelves} onToggle={toggle('shelves')} />
+      <FilterGroup label="Style" options={present.styles} labels={STYLE_LABEL} chosen={filters.styles} onToggle={toggle('styles')} />
       <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
       <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
+      <FilterGroup label="Grape" options={present.grapes} labels={grapeNames} chosen={filters.grapes} onToggle={toggle('grapes')} />
       <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />
+      <FilterGroup label="Country" options={present.countries} chosen={filters.countries} onToggle={toggle('countries')} />
       <FilterGroup label="Price" options={present.prices} chosen={filters.prices} onToggle={toggle('prices')} />
       {active && (
         <button type="button" className="filter-clear" onClick={clear}>
@@ -324,11 +344,27 @@ export default function WinePage({ slug }: { slug?: string }) {
   const index = slug ? sorted.findIndex((post) => post.slug === slug) : -1
   const open = index >= 0 ? sorted[index] : undefined
   const stylesShown = STYLES.filter((style) => bottles.some((post) => post.wine?.style === style))
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  // Filters (and the cellar list's tasting notes / guides choice) live in the address, so a filtered rack can be
+  // shared, and closing a bottle or going Back keeps them. Changing them replaces the address instead of adding a
+  // Back step for every click.
+  const search = typeof window === 'undefined' ? '' : window.location.search
+  const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(search))
+  const [listing, setListing] = useState<Listing>(() => listingFromSearch(search))
+  useEffect(() => {
+    if (slug !== undefined) return
+    const query = searchFromFilters(filters).replace(/^\?/, '')
+    const next = `?${[query, listing === 'all' ? '' : `show=${listing}`].filter(Boolean).join('&')}`.replace(/^\?$/, '')
+    if (next !== window.location.search) window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`)
+  }, [filters, listing, slug])
   const filtering = Object.values(filters).some((list) => list.length)
   const [touched, setTouched] = useState(false)
   const shown = new Set(bottles.filter((post) => matches(post.wine!, filters)).map((post) => post.slug))
+  const grapeName = (key: string) => bottles.find((post) => grapeKey(post.wine!.grape) === key)?.wine!.grape ?? key
   const chosen = [
+    ...filters.shelves.map((shelf) => SHELF_LABEL[shelf].replace('♥ ', '')),
+    ...filters.styles.map((style) => STYLE_LABEL[style]),
+    ...filters.grapes.map(grapeName),
+    ...filters.countries,
     ...filters.families.map((family) => FAMILY_LABEL[family]),
     ...filters.bodies.map((body) => BODY_LABEL[body]),
     ...filters.worlds.map((world) => WORLD_LABEL[world]),
@@ -457,8 +493,17 @@ export default function WinePage({ slug }: { slug?: string }) {
 
       <PixelWindow title="index.txt" tone="cream" className="archive">
         <h2 className="archive-title">Everything in the cellar</h2>
+        {guides.length > 0 && bottles.length > 0 && (
+          <div className="filter-chips archive-toggle" role="group" aria-label="Show">
+            {LISTINGS.map((choice) => (
+              <button key={choice} type="button" className="filter-chip" aria-pressed={listing === choice} onClick={() => setListing(choice)}>
+                {LISTING_LABEL[choice]}
+              </button>
+            ))}
+          </div>
+        )}
         <ol className="archive-list">
-          {sorted.map((post) => (
+          {sorted.filter((post) => listing === 'all' || post.kind === listing).map((post) => (
             <li key={post.slug}>
               <time dateTime={post.date}>{post.date}</time>
               <a href={postLink(post)}>{post.title}</a>
