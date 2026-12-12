@@ -131,17 +131,14 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
   if (!(await isFromTwilio(deps.authToken, deps.webhookUrl, params, signature))) {
     // Logged without the message or numbers: enough to tell a stray request from a misconfigured webhook URL.
     const signedForThisUrl = await isFromTwilio(deps.authToken, request.url, params, signature)
-    console.warn('sms: refused, not signed by Twilio for SMS_WEBHOOK_URL', {
-      hasSignature: Boolean(signature),
-      hasAuthToken: Boolean(deps.authToken),
-      requestUrl: request.url,
-      signedForRequestUrl: signedForThisUrl,
-    })
+    console.warn(
+      `sms: refused, not signed by Twilio for SMS_WEBHOOK_URL ${JSON.stringify({ hasSignature: Boolean(signature), hasAuthToken: Boolean(deps.authToken), requestUrl: request.url, signedForRequestUrl: signedForThisUrl })}`,
+    )
     return new Response('Forbidden', { status: 403 })
   }
   // Anyone else who texts the number gets silence.
   if (!deps.allowedFrom || normalizeNumber(params.From ?? '') !== normalizeNumber(deps.allowedFrom)) {
-    console.warn('sms: ignored, not from SMS_ALLOWED_FROM', { fromEndsWith: (params.From ?? '').slice(-2), allowedSet: Boolean(deps.allowedFrom) })
+    console.warn(`sms: ignored, not from SMS_ALLOWED_FROM ${JSON.stringify({ fromEndsWith: (params.From ?? '').slice(-2), allowedSet: Boolean(deps.allowedFrom) })}`)
     return twiml()
   }
 
@@ -149,11 +146,11 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
     const response = await respond(params, deps)
     // The reply's opening words (never the code), so a missing reply can be traced to Twilio's side.
     const reply = (await response.clone().text()).match(/<Message>([\s\S]*)<\/Message>/)?.[1] ?? ''
-    console.log('sms: replied', { chars: reply.length, opening: reply.slice(0, 40).replace(/\d{4}/g, '####'), messageSid: params.MessageSid })
+    console.log(`sms: replied ${JSON.stringify({ chars: reply.length, opening: reply.slice(0, 40).replace(/\d{4}/g, '####'), messageSid: params.MessageSid })}`)
     return response
   } catch (error) {
     // Storage or another service failed: say so instead of leaving the texter with no reply.
-    console.error('text handling failed', error)
+    console.error(`sms: text handling failed: ${(error as Error)?.stack ?? String(error)}`)
     return twiml('Something went wrong on my end. Try again in a minute.')
   }
 }
@@ -213,7 +210,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
       await deps.store.set(PENDING, { ...pending, posting: true })
       await deps.publish(note, `Add tasting note by text: ${note.wine} ${note.vintage}`)
     } catch (error) {
-      console.error('publish failed', error)
+      console.error(`sms: publish failed: ${(error as Error)?.stack ?? String(error)}`)
       await deps.store.set(PENDING, { ...pending, posting: false }).catch(() => {})
       return twiml(`I couldn’t post that just now. Your preview is still saved, so reply YES ${pending.code} to try again.`)
     }
@@ -224,7 +221,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps): Promise<R
       await deps.store.delete(PENDING)
       await bump(deps.store, `posts/${today}`)
     } catch (error) {
-      console.error('posted, but clearing the preview failed', error)
+      console.error(`sms: posted, but clearing the preview failed: ${(error as Error)?.stack ?? String(error)}`)
     }
     return twiml(`Posted! It’ll be live in a couple of minutes: ${deps.wineUrl}/${slug}`)
   }
