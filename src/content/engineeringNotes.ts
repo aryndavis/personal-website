@@ -18,6 +18,8 @@ import closetGroups from './engineering-notes/closet-scanner/groups.ts.txt?raw'
 import closetAttach from './engineering-notes/closet-scanner/attach-parts.ts.txt?raw'
 import closetPipeline from './engineering-notes/closet-scanner/pipeline.ts.txt?raw'
 import closetFetch from './engineering-notes/closet-scanner/fetch-hook.ts.txt?raw'
+import colorNeutral from './engineering-notes/closet-color/neutral.ts.txt?raw'
+import colorSampling from './engineering-notes/closet-color/sampling-mask.ts.txt?raw'
 
 // Engineering notes: how the things on this site are made, step by step, with the code. Bodies are blocks like the
 // other posts (see types.ts), plus `code` blocks. Never put a real phone number, token or account ID here.
@@ -26,6 +28,62 @@ import closetFetch from './engineering-notes/closet-scanner/fetch-hook.ts.txt?ra
 const c = (text: string): Inline => ({ text, code: true })
 
 export const engineeringNotes: Entry[] = [
+  {
+    slug: 'closet-color-theory',
+    title: 'Teaching my closet to see color the way I do',
+    date: '2026-12-16',
+    summary: 'How my outfit roulette uses color theory, why a photo of a piece isn’t the same as its color, and what worked and didn’t when I tried to fix that on my own clothes.',
+    tags: ['color theory', 'computer vision', 'React'],
+    body: [
+      { type: 'p', text: 'I’m expanding what it means to be colorful in my wardrobe. As I’ve picked up more clothes in more colors, I want to make cool color combinations, but I need a better understanding of color theory to do it.' },
+      { type: 'p', text: ['Some combinations also just look off to my eye, because of undertones, lighting, and things like that. So I wanted ', { text: 'my closet', href: 'https://closet.arynlynn.com' }, ' to help me classify my clothes and get better at going out of my comfort zone to make those combos.'] },
+      { type: 'p', text: 'I’m always scanning my closet for holes: pieces that would expand the color palettes I already wear, and something new to draw inspiration from. I used to have no red clothes, and now I have a few solid pieces. I’m now realizing I have a pair of purple jeans I haven’t worn, because it feels like there’s nothing to match them! And I love my baggy yellow cargo pants, but I wish I had a more pastel, butter yellow pair, since that fits my personal favorite colors to wear.' },
+      { type: 'h', text: 'How the roulette thinks about color' },
+      { type: 'p', text: ['The closet has an outfit roulette that shuffles my clothes into new looks. Its color theory mode uses the ', { text: 'color wheel', strong: true }, ', where every ', { text: 'hue', strong: true }, ' (red, yellow, blue, and everything between) has a spot measured in degrees, from 0 to 360. A color scheme is a rule about how far apart those spots are:'] },
+      { type: 'list', items: [[{ text: 'Tonal:', strong: true }, ' one hue, light and dark.'], [{ text: 'Analogous:', strong: true }, ' neighbors, about 30° apart.'], [{ text: 'Complementary:', strong: true }, ' opposites, 180° apart.'], [{ text: 'Triadic:', strong: true }, ' three hues, 120° apart.']] },
+      { type: 'p', text: 'There are a few more, including one called “Clash on purpose.” I can let each shuffle choose a scheme or pick one myself. If nothing in my closet fits the one I pick, it tells me that and suggests trying another.' },
+      { type: 'p', text: 'Real clothes almost never land exactly 180° apart, so the roulette leaves some room: up to 25° for schemes with spots far apart, like complementary, and 20° for close ones, like tonal. The orange in my Aminé hoodie and the blue of my winter coat are 202° apart, and that still counts as opposites. When I let the shuffle choose, there’s no cutoff at all, and a piece just gets less likely the further it is from a spot.' },
+      { type: 'image', src: 'images/engineering-notes/closet-color/opposites.jpg', alt: 'A mirror selfie of me in a yellow puffer, gray graphic tee, dark blue balloon pants, and blue Nikes, next to a color wheel. The puffer is marked at 41 degrees and the Nikes at 221 degrees, directly across from each other. The tee and pants are listed as neutral.', caption: 'One of my outfits on the color wheel. The puffer and the Nikes are exact opposites.' },
+      { type: 'p', text: 'I wore this outfit on November 24, before the roulette knew any color theory. My yellow puffer sits at 41° and my blue Nikes sit at 221°, which makes them exactly 180° apart. The tee and the balloon pants count as neutrals, so they go with everything, and the look comes out as complementary.' },
+      { type: 'p', text: ['Deciding what counts as neutral took its own set of rules. Black, white, and gray are easy, but cream, camel, and denim get worn like neutrals too. The main test is ', { text: 'chroma', strong: true }, ', which is how colorful something looks:'] },
+      { type: 'code', label: 'TypeScript', text: colorNeutral },
+      { type: 'p', text: 'A cutoff like that always has close calls. The scanner read my Nikes as such a dark navy that their chroma is 0.25, barely over the 0.2 limit. A slightly darker photo would have made them a neutral, and the same outfit would have been “Neutrals + a pop.”' },
+      { type: 'h', text: 'Why a photo isn’t a color' },
+      { type: 'p', text: ['The math only works if the color going into it is right. The scanner (I wrote about it in ', { text: 'another note', href: 'https://arynlynn.com/engineering-notes/closet-scanner-layers' }, ') cuts each piece out of my outfit photo, groups its pixels into similar colors, and keeps the biggest group as the main color. On real clothes, a few things get in the way:'] },
+      { type: 'list', items: [[{ text: 'Edges.', strong: true }, ' A cutout’s outline picks up bits of floor, skin, and whatever piece is next to it.'], [{ text: 'Lighting.', strong: true }, ' The same fabric looks different in my hallway, in an elevator, and outside at night.'], [{ text: 'Dark fabric.', strong: true }, ' My maroon fur jacket reads as black in its photo, so the roulette treats it as a neutral.'], [{ text: 'Patterns.', strong: true }, ' A striped top has no single main color to find.']] },
+      { type: 'p', text: 'It already had one trick for shadows and shine. Before grouping the pixels, it skips the darkest 30% and the brightest 5%, since folds make fabric look darker than it is.' },
+      { type: 'h', text: 'Trimming the edges' },
+      { type: 'p', text: ['The first fix was to ignore the outline. The scanner now shrinks each cutout by 3 pixels on every side before it reads the color, which is called ', { text: 'erosion', strong: true }, '. The sticker in my closet stays the same, and only the color sampling changes.'] },
+      { type: 'image', src: 'images/engineering-notes/closet-color/trimmed-edges.jpg', alt: 'My silver shoes as the scanner sees them, twice. Reading the whole cutout gives charcoal. With a pink band marking the trimmed edges, the remaining pixels read as gray.', caption: 'My silver shoes at the size the scanner reads them. The pink band is what gets trimmed.' },
+      { type: 'p', text: 'Small pieces lose the most. About half of the pixels in those silver shoes were edge, and the floor and shadows there dragged the color down to charcoal. Trimmed, they read as gray, which is as close to silver as a flat color gets in that light. A thin strap could disappear completely, so the function trims less whenever it would leave under a third of the piece:' },
+      { type: 'code', label: 'TypeScript', text: colorSampling },
+      { type: 'p', text: 'I checked it against 30 pieces whose color is clear from their name. The scanner got 22 right before and 23 after. That’s a small gain, but the pieces that changed the most were the shoes, where it was needed.' },
+      { type: 'p', text: 'It also made one piece worse. My Harlem Hellfighters tee is black with a big brown and gold print. Without its black edges, the print won the count and the tee read as brown. The pattern detection further down catches that one.' },
+      { type: 'h', text: 'Correcting the lighting (this didn’t work)' },
+      { type: 'p', text: ['I expected this one to be the big improvement. ', { text: 'Gray-world white balance', strong: true }, ' assumes that all the colors in a photo average out to gray. If the average leans orange, the light must be orange, so you shift everything back toward blue.'] },
+      { type: 'compare', before: { src: 'images/engineering-notes/closet-color/lighting-before.jpg', alt: 'An elevator selfie in a granny square jacket, white top, and pink cargo pants. The pants read as pink.' }, after: { src: 'images/engineering-notes/closet-color/lighting-after.jpg', alt: 'The same photo after the lighting correction, tinted cooler. The pants now read as lavender.' }, caption: 'The same photo before and after the lighting correction. My pink cargos turned lavender.' },
+      { type: 'p', text: 'It made things worse: 17 of 30 right, down from 23. Most of my photos are in the same hallway, which has beige walls and a lot of brown, so the average color was never going to be gray. The correction blamed the light for the color of the building and pushed all my clothes toward blue. My phone had already balanced the photos, too.' },
+      { type: 'p', text: 'From a single photo, a beige wall in white light and a white wall in warm light can look identical. Without something in the frame that I know is white, there’s no way to tell them apart, so I left this out.' },
+      { type: 'h', text: 'More than one look at the same piece' },
+      { type: 'p', text: 'What does help with lighting is a habit I already had. I take a lot of my fit pics in the same place: 15 of the 21 outfits in my closet were photographed in that hallway. The light there isn’t perfect, but it’s about the same every time, so it’s slightly easier to standardize the colors across pieces.' },
+      { type: 'p', text: 'I also rewear my clothes, so the same piece can get scanned more than once. Each new photo is another read on its color, in different lighting and from a different angle. My Aminé hoodie ended up in the closet twice, which makes it a good test:' },
+      { type: 'image', src: 'images/engineering-notes/closet-color/same-hoodie.jpg', alt: 'Two mirror selfies of me in the same brown hoodie with a big orange print of a face. On October 8 the scanner named its color brown, with a hue of 15 degrees. On October 23 it named it coral, with a hue of 14 degrees.', caption: 'The same hoodie, scanned from two photos.' },
+      { type: 'p', text: 'One scan named it brown and the other named it coral, which sound like different colors. Their hues are only 1° apart, though, so they were almost the same color on either side of the line between two names. The roulette goes by the hue, so it treats both hoodies the same way.' },
+      { type: 'h', text: 'Letting me overrule it' },
+      { type: 'p', text: 'Some photos can’t be saved by code, so I added a color picker to each piece’s page. My long winter coat was photographed at night in front of neon lights, and the scanner called it charcoal. I changed it to blue, and the roulette uses my answer from now on.' },
+      { type: 'image', src: 'images/engineering-notes/closet-color/winter-coat.jpg', alt: 'Me at night in a long patterned winter coat, framed by a glowing neon mirror. Beside it are two swatches: charcoal, which the scanner read, and blue, which I saved instead.', caption: 'My winter coat in neon light, and the color I saved for it.' },
+      { type: 'h', text: 'Finding the patterns' },
+      { type: 'p', text: 'For patterned pieces, the scanner now looks for two clearly different colors that each cover at least 12% of the piece and touch each other all over it. The touching part matters most. A shadow meets the lit side of a shirt along one soft line, while stripes and prints meet everywhere.' },
+      { type: 'image', src: 'images/engineering-notes/closet-color/patterns.jpg', alt: 'Four pieces with the colors the scanner found. A striped top, a granny square jacket, and cow print shoes were all found to be patterned, with two colors each. Check pants were read as one solid brown.', caption: 'Three patterns it found, and one it missed.' },
+      { type: 'p', text: 'It found 11 of my 16 patterned pieces, and only called 1 of 26 solid pieces patterned (a crochet top, which is fair). It misses small patterns like my check pants, because the checks blur together at that size. I also tried having it name the kind of pattern, like stripes or plaid, but it was right 5 times out of 11, so I took that out.' },
+      { type: 'p', text: 'In the roulette, a patterned piece goes with neutrals or with one of its own colors, and the shuffle aims for one pattern per look.' },
+      { type: 'h', text: 'What I learned' },
+      { type: 'p', text: 'Testing on my own clothes is what kept me from shipping the lighting fix. It’s a well-known technique, and it sounded right until I saw my pink pants turn purple. These numbers also come from the same photos I used to tune the rules, so I expect it to do a little worse on new ones.' },
+      { type: 'h', text: 'What’s next' },
+      { type: 'p', text: 'I want the closet to show me its holes: which colors would open up the most new combinations with what I already own. I’d also like a “what goes with this?” view for a single piece, starting with the purple jeans.' },
+      { type: 'p', text: 'And since pieces get scanned again whenever I rewear them, the closet could put those scans to use. Right now, when I tell it a piece is already in there, it keeps the first color it saved. Combining the colors from every photo should get closer to what the piece really looks like.' },
+    ],
+  },
   {
     slug: 'closet-scanner-layers',
     title: 'How I got my closet scanner to tell a jacket from the shirt under it',
