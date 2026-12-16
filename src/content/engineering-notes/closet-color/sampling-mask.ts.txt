@@ -1,0 +1,8 @@
+export function samplingMask(mask: Uint8Array, w: number, h: number, radius = SAMPLE_EROSION): Uint8Array {
+  const area = mask.reduce((sum, on) => sum + on, 0)
+  for (let r = radius; r > 0; r--) {
+    const eroded = erodeMask(mask, w, h, r)
+    if (eroded.reduce((sum, on) => sum + on, 0) * 3 >= area) return eroded
+  }
+  return mask.slice()
+}

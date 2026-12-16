@@ -1,0 +1,13 @@
+export function isNeutral(hex: string | null): boolean {
+  const c = hexToHsl(hex)
+  if (!c) return true
+  if (c.chroma < 0.2 || c.l < 0.14 || c.l > 0.9) return true
+  if (c.h >= 20 && c.h <= 50 && c.chroma < 0.4 && c.l > 0.3) return true // cream to camel
+  return c.h >= 195 && c.h <= 235 && c.s < 0.5 && c.l < 0.55 // denim
+}
+
+/** Degrees between two hues around the wheel (0–180). */
+export const hueGap = (a: number, b: number) => {
+  const d = Math.abs(a - b) % 360
+  return Math.min(d, 360 - d)
+}
