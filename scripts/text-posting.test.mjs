@@ -80,7 +80,7 @@ test('bad values are explained, never guessed', () => {
   assert.match(error('wine: X, Gamay, 2020\nfavorite: yes'), /don't know the label "favorite"/)
   assert.match(error('wine: X, Gamay, 2020\njust some words'), /label: value/)
   assert.match(error(`wine: ${'x'.repeat(130)}, Gamay, 2020`), /too long/)
-  assert.match(error('wine: X, Gamay, 2020\nnotes: ' + 'x'.repeat(1700)), /too long/)
+  assert.match(error('wine: X, Gamay, 2020\nnotes: ' + 'x'.repeat(10_001)), /notes are too long/)
 })
 
 test('acidity and tannin can be none', () => {
@@ -359,7 +359,7 @@ test('if the published notes cannot be read, nothing posts and the preview is ke
 test('only POST requests of a sensible size are accepted', async () => {
   const deps = { authToken: 'secret-token', allowedFrom: OWNER, webhookUrl: URL_, publishing: true, timeZone: 'UTC', wineUrl: '', store: failingStore([]), readTextNotes: async () => [], publish: async () => {}, slugFor: () => '', now: () => new Date() }
   assert.equal((await handleSms(new Request(URL_, { method: 'GET' }), deps)).status, 405)
-  const huge = new URLSearchParams({ Body: 'x'.repeat(20_000), From: OWNER })
+  const huge = new URLSearchParams({ Body: 'x'.repeat(70_000), From: OWNER })
   assert.equal((await handleSms(new Request(URL_, { method: 'POST', body: huge }), deps)).status, 413)
 })
 
@@ -600,7 +600,7 @@ test('a long note sent as a picture message is read from its text attachment', a
   attachments.set(MEDIA, `wine: Silver Reserve, Chardonnay, 2023\nrating: 4\nnotes: ${longNotes}`)
   const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })
   assert.match(reply, /^Preview: Silver Reserve 2023 \(Chardonnay\)/)
-  assert.match(reply, new RegExp(`notes: ${longNotes.length} characters`))
+  assert.match(reply, /notes: 2,249 characters/)
 })
 
 test('long notes can also come as their own picture message, as an edit', async () => {
@@ -621,15 +621,59 @@ test('attachments are only fetched from Twilio', async () => {
 
 test('a picture message that cannot be opened, a photo, and an empty text each get a plain answer', async () => {
   const { send } = setup()
-  assert.match((await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })).reply, /couldn’t open it.*&quot;notes:&quot;/)
+  assert.match((await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })).reply, /couldn’t open it.*&quot;more:&quot;/)
   assert.match((await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'image/jpeg' } })).reply, /picture but no text/)
   assert.match((await send('   ')).reply, /came through empty/)
 })
 
-test('an over-long plain text says to send the notes on their own', async () => {
+test('an over-long text says to send it in parts', async () => {
   const { send } = setup()
-  const { reply } = await send(`wine: X, Gamay, 2020\nnotes: ${'a'.repeat(1700)}`)
-  assert.match(reply, /over 1600 characters\)\. Send it without the notes, then text the notes on their own/)
+  const { reply } = await send(`wine: X, Gamay, 2020\nnotes: ${'a'.repeat(12_000)}`)
+  assert.match(reply, /over 12,000 characters\)\. Send it in parts, starting each extra part with &quot;more:&quot;/)
+})
+
+test('a full-length text of curly quotes or emoji is not turned away as too large', async () => {
+  const { send } = setup()
+  const { status, reply } = await send(`wine: X, Gamay, 2020\nnotes: ${'’'.repeat(1570)}`)
+  assert.equal(status, 200)
+  assert.match(reply, /notes: 1,570 characters/)
+})
+
+test('"more:" adds to the notes, as many times as needed, and YES posts all of it', async () => {
+  const { send, yes, published } = setup()
+  await send('wine: X, Gamay, 2020\nrating: 4\nnotes: First part.')
+  const second = await send('More: It was so good because')
+  assert.match(second.reply, /^Updated preview/)
+  assert.match(second.reply, /notes: 35 characters, ending “First part. It was so good because”/)
+  await send('more: of the fruit.\n\nrating: this line is part of the notes')
+  await yes()
+  assert.equal(published[0].thoughts, 'First part.\n\nIt was so good because of the fruit.\n\nrating: this line is part of the notes')
+  assert.equal(published[0].rating, 4)
+})
+
+test('"more:" starts the notes if there are none, and a blank one changes nothing', async () => {
+  const { send, yes, published } = setup()
+  await send('wine: X, Gamay, 2020')
+  await send('more: Lovely.')
+  await send('more:')
+  await yes()
+  assert.equal(published[0].thoughts, 'Lovely.')
+})
+
+test('"more:" stops at the notes limit and keeps what was there', async () => {
+  const { send, data } = setup()
+  await send(`wine: X, Gamay, 2020\nnotes: ${'a'.repeat(9_000)}.`)
+  assert.match((await send(`more: ${'b'.repeat(1_500)}`)).reply, /notes are too long \(over 10,000 characters\)\. Your preview is unchanged/)
+  assert.equal(data.get('pending').note.thoughts.length, 9_001)
+})
+
+test('"more:" needs a waiting preview, and unlabeled text with one waiting says how to add it', async () => {
+  const { send, data } = setup()
+  assert.match((await send('more: hello')).reply, /nothing waiting/)
+  assert.match((await send('and the rest of it')).reply, /Start a tasting note/)
+  await send('wine: X, Gamay, 2020\nnotes: One.')
+  assert.match((await send('and the rest of it')).reply, /starting with &quot;more:&quot;/)
+  assert.equal(data.get('pending').note.thoughts, 'One.')
 })
 
 test('the daily text limit is checked before any attachment is downloaded', async () => {
@@ -641,9 +685,9 @@ test('the daily text limit is checked before any attachment is downloaded', asyn
   assert.equal(downloads, 0)
 })
 
-test('notes over the 4,000-character cap are called notes in the reply', async () => {
+test('notes over the 10,000-character cap are called notes in the reply', async () => {
   const { send, attachments } = setup()
-  attachments.set(MEDIA, `wine: X, Gamay, 2020\nnotes: ${'a'.repeat(4500)}`)
+  attachments.set(MEDIA, `wine: X, Gamay, 2020\nnotes: ${'a'.repeat(10_500)}`)
   const { reply } = await send('', { extra: { NumMedia: '1', MediaUrl0: MEDIA, MediaContentType0: 'text/plain' } })
-  assert.equal(reply, 'The notes are too long (over 4000 characters).')
+  assert.equal(reply, 'The notes are too long (over 10,000 characters).')
 })
