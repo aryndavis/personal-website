@@ -3,6 +3,7 @@
 // 1. Only Twilio-signed requests from the owner's phone number get through; everything else gets no reply.
 // 2. "wine: …" is parsed and a preview is texted back. Nothing is published yet.
 // 3. Texting just the lines to change ("price: $$") edits the waiting note and sends a new preview.
+//    "more: …" adds to its notes, since Twilio cuts each plain text off at 1,600 characters.
 // 4. "YES" plus the preview's 4-digit code publishes the waiting note (a commit to the site's repo); "NO" throws
 //    it away. The preview, and so the code, only ever goes to the owner's real phone, so someone faking the
 //    owner's number can't confirm a post blindly. Three wrong codes discard the preview, so it can't be guessed.
@@ -46,10 +47,9 @@ const PENDING_MINUTES = 60
 // A ceiling on runaway use (a stuck phone, a script that got the auth token), well above normal posting.
 const MAX_TEXTS_PER_DAY = 60
 const MAX_POSTS_PER_DAY = 10
-const MAX_REQUEST_BYTES = 16_000
+// Room for a full text of emoji or curly quotes, which take up to 9 bytes a character here.
+const MAX_REQUEST_BYTES = 64_000
 const MAX_WRONG_CODES = 3
-// A long text the phone turned into a picture message can carry more than one SMS (1,600 characters) holds.
-const MAX_ATTACHED_TEXT = 6000
 const MAX_ATTACHMENTS = 10
 
 /** A random 4-digit code for a preview, e.g. "0427". */
@@ -75,6 +75,14 @@ export function dateIn(timeZone: string, date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
+/** The notes' length and last words, so it's clear whether a long text arrived whole. */
+function notesLine(notes: NonNullable<TastingNote['thoughts']>): string {
+  if (typeof notes !== 'string') return 'notes: yes'
+  const words = [...notes.replace(/\s+/g, ' ')]
+  const ending = words.length > 40 ? `…${words.slice(-40).join('').trimStart()}` : words.join('')
+  return `notes: ${notes.length.toLocaleString('en-US')} characters, ending “${ending}”`
+}
+
 export function preview(note: TastingNote, code: string, heading = 'Preview'): string {
   const style = note.style ?? guessStyle(note.wine, note.grape)
   const facts = [
@@ -90,7 +98,7 @@ export function preview(note: TastingNote, code: string, heading = 'Preview'): s
     note.verdict ? `“${note.verdict}”` : '',
     flavors ? `flavors: ${flavors}` : '',
     note.pairedWith ? `paired with: ${note.pairedWith}` : '',
-    note.thoughts ? `notes: ${note.thoughts.length} characters` : '',
+    note.thoughts ? notesLine(note.thoughts) : '',
     `Reply YES ${code} to post or NO to discard. To change something, text just that line, like "price: $$".`,
   ]
   return lines.filter(Boolean).join('\n')
@@ -116,10 +124,10 @@ async function waitingNote(deps: SmsDeps): Promise<Pending | null> {
 const newId = (deps: SmsDeps) => `${deps.now().getTime()}-${Math.random().toString(36).slice(2, 8)}`
 
 const EDIT_HELP =
-  'To change a preview before posting, text just the lines to change, like "price: $$". Use name:, grape: or year: to fix the first line, and leave a label blank to remove it.'
+  'To change a preview before posting, text just the lines to change, like "price: $$". Use name:, grape: or year: to fix the first line, and leave a label blank to remove it.\n\nLong notes: one text holds about 1,500 characters. Wait for the preview, then text the rest starting with "more:", as many times as you need.'
 
 const LONG_TEXT_LOST =
-  'That was long enough that your phone sent it as a picture message, and I couldn’t open it. Send it without the notes, then text the notes on their own, starting with "notes:".'
+  'That was long enough that your phone sent it as a picture message, and I couldn’t open it. Send it in parts of about 1,500 characters, starting each extra part with "more:".'
 
 const NOTHING_WAITING = 'There’s nothing waiting to post (previews expire after an hour). Text a note starting with "wine:".'
 
@@ -169,7 +177,7 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
 interface Incoming {
   body: string
   media: number
-  /** True when text came from an attachment, so the longer limit applies. */
+  /** True when text came from an attachment. */
   attached: boolean
   /** True when there was a text attachment that couldn't be downloaded. */
   unreadable: boolean
@@ -198,7 +206,7 @@ async function incomingText(params: Record<string, string>, deps: SmsDeps): Prom
   const texts = await Promise.all(
     urls.map((url) =>
       deps.readAttachment(url, params.AccountSid ?? '').then(
-        (text) => text.trim().slice(0, MAX_ATTACHED_TEXT + 1),
+        (text) => text.trim().slice(0, MAX_TEXT_LENGTH + 1),
         (error) => {
           console.error(`sms: couldn't read an attachment: ${(error as Error)?.message ?? String(error)}`)
           return null
@@ -228,7 +236,6 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
   const incoming = await incomingText(params, deps)
   Object.assign(seen, incoming)
   const { body } = incoming
-  const maxLength = incoming.attached ? MAX_ATTACHED_TEXT : MAX_TEXT_LENGTH
   if (incoming.unreadable && !body) return twiml(LONG_TEXT_LOST)
   if (!body) return twiml(incoming.media ? 'I got a picture but no text. Tasting notes have to come as a typed or pasted text.' : 'That text came through empty. Try sending it again.')
   const command = body.toLowerCase().replace(/[.!\s]+$/g, '')
@@ -299,7 +306,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
 
   if (/^wine\b/i.test(body)) {
     const waiting = await waitingNote(deps)
-    const result = parseTextNote(body, today, maxLength)
+    const result = parseTextNote(body, today)
     // A failed new note leaves a waiting preview alone; say so, since "wine:" may have been meant as an edit.
     if (!result.ok) return twiml(waiting && !waiting.posting ? `${result.error} Your waiting preview is unchanged (use "name:" to rename it).` : result.error)
     const code = newCode()
@@ -312,7 +319,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
     if (!pending || pending.posting || (await deps.store.get(POSTED)) === pending.id) {
       return twiml(pending ? 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.' : NOTHING_WAITING)
     }
-    const result = editTextNote(pending.note, body, today, maxLength)
+    const result = editTextNote(pending.note, body, today)
     if (!result.ok) return twiml(`${result.error} Your preview is unchanged.`)
     // Editing restarts the hour, so a long back-and-forth doesn't expire mid-edit.
     const code = pending.code ?? newCode()
@@ -320,5 +327,7 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
     return twiml(preview(result.note, code, 'Updated preview'))
   }
 
+  const waiting = await waitingNote(deps)
+  if (waiting && !waiting.posting) return twiml('I didn’t add that to your preview. If it’s more of your notes, send it again starting with "more:".')
   return twiml('Start a tasting note with "wine: Name, Grape, Year". Text "wine help" for the template.')
 }

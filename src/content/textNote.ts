@@ -32,7 +32,8 @@ paired with:
 notes:
 (anything else, as long as you like)`
 
-export const MAX_TEXT_LENGTH = 1600
+// Twilio cuts a plain text off at 1,600 characters; a picture message's attachment can be longer.
+export const MAX_TEXT_LENGTH = 12_000
 
 const STYLES: WineStyle[] = ['red', 'white', 'rosé', 'orange', 'sparkling', 'dessert']
 const BUY_AGAIN: BuyAgain[] = ['yes', 'maybe', 'no']
@@ -91,7 +92,7 @@ const REQUIRED: readonly Field[] = ['wine', 'grape', 'vintage']
 // Compared after dropping everything but letters and spaces, so "I'm not sure?" and "n/a" count; "??" becomes "".
 const UNSURE = new Set(['', 'not sure', 'im not sure', 'unsure', 'idk', 'dont know', 'i dont know', 'dunno', 'no idea', 'no clue', 'unknown', 'na'])
 
-const LIMITS: Partial<Record<Field, number>> = { wine: 120, grape: 120, verdict: 400, thoughts: 4000 }
+const LIMITS: Partial<Record<Field, number>> = { wine: 120, grape: 120, verdict: 400, thoughts: 10_000 }
 const DEFAULT_LIMIT = 300
 
 export type ParseResult = { ok: true; note: TastingNote } | { ok: false; error: string }
@@ -178,8 +179,8 @@ function readField(field: Field, label: string, value: string, today: string): {
  * Reads a texted tasting note. `today` (YYYY-MM-DD) becomes the post date.
  * The text must start with "wine" ("wine: Name, Grape, 2022" or "wine Name, Grape, 2022").
  */
-export function parseTextNote(text: string, today: string, maxLength = MAX_TEXT_LENGTH): ParseResult {
-  if (text.length > maxLength) return tooLong(maxLength)
+export function parseTextNote(text: string, today: string): ParseResult {
+  if (text.length > MAX_TEXT_LENGTH) return TOO_LONG
   const lines = splitLines(text)
   while (lines.length && !lines[0].trim()) lines.shift()
 
@@ -198,13 +199,20 @@ export function parseTextNote(text: string, today: string, maxLength = MAX_TEXT_
   return readLines(note, lines, today, LABELS)
 }
 
-const tooLong = (maxLength: number): ParseResult => ({
+const TOO_LONG: ParseResult = {
   ok: false,
-  error: `That’s too long (over ${maxLength} characters). Send it without the notes, then text the notes on their own, starting with "notes:".`,
-})
+  error: `That’s too long (over ${MAX_TEXT_LENGTH.toLocaleString('en-US')} characters). Send it in parts, starting each extra part with "more:".`,
+}
 const splitLines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n')
 const isNotesLabel = (label: string) => key(label) === 'notes' || key(label) === 'thoughts'
+const isMoreLabel = (label: string) => key(label) === 'more'
 const EDIT_FIELDS = { ...LABELS, ...EDIT_LABELS }
+
+/** Adds a "more:" text to the notes: a new paragraph, or the same one if the last text stopped mid-sentence. */
+function addToNotes(notes: unknown, more: string): string {
+  if (typeof notes !== 'string' || !notes) return more
+  return `${notes}${/[\p{L}\p{N},;:]$/u.test(notes) ? ' ' : '\n\n'}${more}`
+}
 
 /** Splits a cleaned line into its label and value, or null if it isn't "label: value". */
 function labelLine(line: string): { label: string; value: string } | null {
@@ -215,15 +223,15 @@ function labelLine(line: string): { label: string; value: string } | null {
 /** Whether a text looks like an edit to a waiting preview: its first line is a known "label:" line. */
 export function isEditText(text: string): boolean {
   const first = labelLine(clean(splitLines(text.trim())[0] ?? ''))
-  return Boolean(first && (EDIT_FIELDS[key(first.label)] || isNotesLabel(first.label)))
+  return Boolean(first && (EDIT_FIELDS[key(first.label)] || isNotesLabel(first.label) || isMoreLabel(first.label)))
 }
 
 /**
  * Applies an edit to a waiting note: each "label: value" line replaces that field, and a label
- * left blank ("price:") removes it. Returns the edited copy; the original is untouched.
+ * left blank ("price:") removes it. "more:" adds to the notes instead of replacing them. Returns the edited copy; the original is untouched.
  */
-export function editTextNote(note: TastingNote, text: string, today: string, maxLength = MAX_TEXT_LENGTH): ParseResult {
-  if (text.length > maxLength) return tooLong(maxLength)
+export function editTextNote(note: TastingNote, text: string, today: string): ParseResult {
+  if (text.length > MAX_TEXT_LENGTH) return TOO_LONG
   return readLines({ ...note }, splitLines(text), today, EDIT_FIELDS)
 }
 
@@ -240,6 +248,11 @@ function readLines(note: Record<string, unknown>, lines: string[], today: string
       const rest = [match.value, ...lines.slice(i + 1)].join('\n').trim()
       if (rest) note.thoughts = rest
       else delete note.thoughts
+      break
+    }
+    if (isMoreLabel(label)) {
+      const rest = [match.value, ...lines.slice(i + 1)].join('\n').trim()
+      if (rest) note.thoughts = addToNotes(note.thoughts, rest)
       break
     }
     const field = labels[key(label)]
@@ -260,7 +273,7 @@ function readLines(note: Record<string, unknown>, lines: string[], today: string
   for (const [field, value] of Object.entries(note)) {
     const limit = LIMITS[field as Field] ?? DEFAULT_LIMIT
     const length = Array.isArray(value) ? value.join(', ').length : String(value).length
-    if (length > limit) return { ok: false, error: `${field === 'thoughts' ? 'The notes' : field} ${field === 'thoughts' ? 'are' : 'is'} too long (over ${limit} characters).` }
+    if (length > limit) return { ok: false, error: `${field === 'thoughts' ? 'The notes' : field} ${field === 'thoughts' ? 'are' : 'is'} too long (over ${limit.toLocaleString('en-US')} characters).` }
   }
   return { ok: true, note: note as unknown as TastingNote }
 }
