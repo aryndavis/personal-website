@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(reports/**)",
+      "Write(reports/**)",
+      "Edit(.stryker-tmp/**)",
+      "Write(.stryker-tmp/**)",
+      "Edit(stryker.config.mjs)",
+      "Write(stryker.config.mjs)"
+    ]
+  }
+}
