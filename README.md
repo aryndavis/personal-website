@@ -28,13 +28,21 @@ npm run dev       # live preview at http://localhost:5173
 npm run build     # type-check and build to dist/
 npm run preview   # serve the production build at http://localhost:4173
 npm test          # content, Substack-sync and text-posting tests
+npm run e2e       # end-to-end tests in real browsers (first time: npx playwright install chromium webkit)
+npm run e2e:live  # the same, read-only, against the real arynlynn.com and genzwithaglass.com
 npm run lint      # ESLint (TypeScript + React hooks rules)
 npm run social-cards  # redraw the link-preview cards in public/images/ (first time: npx playwright install chromium)
 ```
 
 **Link previews:** the site's card shows the name and roles from `src/site.ts`. Gen Z With A Glass pages use their own card, the site name "Gen Z With A Glass", their genzwithaglass.com address, and wording from `winePreview` in `src/site.ts` (tagline, subtitle, and the sign-off added to each post's description). To change the wine tagline, say after graduating, edit it there, run `npm run social-cards`, and commit the new images.
 
-Every pull request runs lint, type-check, tests and a build in GitHub Actions (`.github/workflows/ci.yml`).
+Every pull request runs lint, type-check, tests, a build, and the end-to-end tests in GitHub Actions (`.github/workflows/ci.yml`). After each push to main, once Netlify has published it, and every morning, the live site check (`.github/workflows/e2e-live.yml`) runs the end-to-end tests against the real sites.
+
+**End-to-end tests** (`e2e/`, `npm run e2e`): the production build, served by Netlify's own local server so redirects, security headers, and 404s behave as they do on Netlify, in desktop Chrome and an iPhone-sized WebKit (Safari's engine). Any browser error, security-policy violation, or failed request fails a test.
+- **Every page** (`e2e/pages.spec.ts`): each address in both sitemaps answers 200, draws its section or opens its post in a pop-up, and shows the same tab title search engines read.
+- **arynlynn.com** (`e2e/site.spec.ts`): the menu (no reloads, the current section marked), Back and Forward, the home page's windows and Reopen, folders, portfolio tracks and projects, a post's ◀ ▶ links, the bookshelf, shared links, 404s, old project and `#/` addresses, security headers, and links to other sites opening in a new tab.
+- **Gen Z With A Glass** (`e2e/wine.spec.ts`): the rack in date order, filters (counts, the message, faded bottles that can't be clicked, the address, reload, and Clear filters), a bottle's pop-up keeping the filters, guides, the cellar list, a missing bottle, the newsletter link, the RSS feed, and that no wine page loads anything from arynlynn.com. Expected counts come from the wine content.
+- **The real domains** (`e2e/live/`, only with `npm run e2e:live`): genzwithaglass.com serving the wine pages, old arynlynn.com/wine addresses, www and http forwarding, links between the two sites, robots.txt, the sitemap, and the feed. Only Netlify's servers apply these rules.
 
 **What the tests cover** (`npm test`):
 - **Text posting** (`scripts/text-posting.test.mjs`):

@@ -5,3 +5,7 @@ dist/
 *.tsbuildinfo
 reports/
 .stryker-tmp/
+
+# Local Netlify folder
+.netlify
+.e2e-results/

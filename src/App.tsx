@@ -5,7 +5,7 @@ import { moduleFor, pageFailed, usePage } from './pageModules'
 import PixelWindow from './components/PixelWindow'
 import { showLinkPreview } from './linkPreview'
 import { portfolioTracks, sections, site } from './site'
-import { href, useRoute } from './router'
+import { href, openedFromHashLink, useRoute } from './router'
 import type { Track } from './content/types'
 
 const marquee = '✦ stay curious ✦ take the long way ✦ pour something interesting'
@@ -78,12 +78,13 @@ export default function App() {
   const failed = page === undefined && pageFailed(module)
 
   // Each page and post has its own title and link preview (the same ones its prerendered page shows). The first
-  // page already has them, so the page list (which needs every post) loads only once you move around.
+  // page already has them, so the page list (which needs every post) loads only once you move around, unless an
+  // old #/ link opened the home page's file for another page.
   const first = useRef(true)
   useEffect(() => {
     if (first.current) {
       first.current = false
-      return
+      if (!openedFromHashLink()) return
     }
     let current = true
     import('./pages/Missing').then(
