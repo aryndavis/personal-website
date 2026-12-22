@@ -16,6 +16,7 @@ import { handleSms, type Store } from '../lib/sms.ts'
 import { wineDomain } from '../../src/site.ts'
 
 const env = (name: string) => Netlify.env.get(name) ?? ''
+const GITHUB_DEADLINE_MS = 8_000
 
 /** The parts of a Netlify Blobs store the texting flow uses. */
 type Blobs = Pick<ReturnType<typeof getStore>, 'get' | 'setJSON' | 'delete' | 'getWithMetadata'>
@@ -47,7 +48,14 @@ export function blobsStore(blobs: Blobs): Store {
 }
 
 export default async (request: Request) => {
-  const github: GitHubConfig = { token: env('GITHUB_TOKEN'), repo: env('GITHUB_REPO') || 'aryndavis/personal-website', branch: 'main' }
+  // One deadline for every GitHub call this text makes. Netlify stops the function at 10 seconds, so a slow GitHub
+  // gets a "couldn't post, try again" reply instead of no reply at all.
+  const github: GitHubConfig = {
+    token: env('GITHUB_TOKEN'),
+    repo: env('GITHUB_REPO') || 'aryndavis/personal-website',
+    branch: 'main',
+    signal: AbortSignal.timeout(GITHUB_DEADLINE_MS),
+  }
 
   return handleSms(request, {
     authToken: env('TWILIO_AUTH_TOKEN'),

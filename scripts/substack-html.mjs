@@ -121,6 +121,27 @@ const SKIPPED_CLASSES = [
   'paywall-jump',
 ]
 
+// Deeper than this, the rest of a branch is dropped. Real posts nest a few dozen levels at most; thousands would
+// overflow the stack in the recursive walks below and stop the whole sync.
+const MAX_DEPTH = 200
+
+/** Cuts the tree off at MAX_DEPTH, without recursion. Returns true if anything was cut. */
+function prune(root) {
+  let cut = false
+  const stack = [[root, 0]]
+  while (stack.length) {
+    const [node, depth] = stack.pop()
+    if (!node.childNodes?.length) continue
+    if (depth >= MAX_DEPTH) {
+      node.childNodes = []
+      cut = true
+      continue
+    }
+    for (const child of node.childNodes) stack.push([child, depth + 1])
+  }
+  return cut
+}
+
 export function convert(html, post, warn) {
   const blocks = []
   const images = []
@@ -167,6 +188,8 @@ export function convert(html, post, warn) {
     }
   }
 
-  parseFragment(html).childNodes.forEach(visit)
+  const root = parseFragment(html)
+  if (prune(root)) warn(`"${post.slug}": markup nested over ${MAX_DEPTH} levels deep was cut off`)
+  root.childNodes.forEach(visit)
   return { blocks, images }
 }

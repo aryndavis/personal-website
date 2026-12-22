@@ -14,6 +14,8 @@ export interface GitHubConfig {
   /** owner/name */
   repo: string
   branch: string
+  /** Stops every call once it fires: one deadline for the whole text, so several calls can't add up past Twilio's wait. */
+  signal?: AbortSignal
 }
 
 export interface NoteFile {
@@ -31,15 +33,23 @@ async function github(config: GitHubConfig, path: string, init?: RequestInit) {
       'user-agent': 'arynlynn.com text-to-post',
       ...init?.headers,
     },
-    signal: AbortSignal.timeout(15_000),
+    signal: config.signal ?? AbortSignal.timeout(15_000),
   })
+}
+
+async function readRaw(config: GitHubConfig): Promise<string> {
+  const response = await github(config, `${TEXTS_PATH}?ref=${encodeURIComponent(config.branch)}`, { headers: { accept: 'application/vnd.github.raw+json' } })
+  if (!response.ok) throw new Error(`GitHub read failed (${response.status})`)
+  return response.text()
 }
 
 export async function readNotes(config: GitHubConfig): Promise<NoteFile> {
   const response = await github(config, `${TEXTS_PATH}?ref=${encodeURIComponent(config.branch)}`)
   if (!response.ok) throw new Error(`GitHub read failed (${response.status})`)
-  const file = (await response.json()) as { content: string; sha: string }
-  const notes: unknown = JSON.parse(fromBase64(file.content))
+  const file = (await response.json()) as { content: string; sha: string; encoding?: string }
+  // Over 1 MB, the contents API leaves the content out ("encoding": "none"); the raw media type still returns it.
+  const text = file.encoding === 'none' ? await readRaw(config) : fromBase64(file.content)
+  const notes: unknown = JSON.parse(text)
   if (!Array.isArray(notes)) throw new Error(`${TEXTS_PATH} isn't a list`)
   return { notes, sha: file.sha }
 }
