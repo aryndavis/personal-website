@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { isFromTwilio, twilioSignature, twiml } from '../netlify/lib/twilio.ts'
+import { isFromTwilio, twiml } from '../netlify/lib/twilio.ts'
 
 const URL_ = 'https://arynlynn.com/api/sms'
 const params = { Body: 'yes', From: '+15551234567', MessageSid: 'SM1' }
