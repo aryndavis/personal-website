@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { isWebLink } from '../src/links.ts'
 
 let server
 let browser
@@ -174,4 +175,9 @@ test('an old #/ link always maps to an address on arynlynn.com or genzwithaglass
   assert.equal(linkOn('arynlynn.com', fromHashLink('#/wine/x')), 'https://genzwithaglass.com/x')
   assert.equal(linkOn('genzwithaglass.com', fromHashLink('#/portfolio')), 'https://arynlynn.com/portfolio')
   assert.equal(fromHashLink('#main'), null)
+})
+
+test('only http and https links from content become links', () => {
+  for (const url of ['https://example.substack.com/p/x', 'http://example.com', 'HTTPS://EXAMPLE.COM']) assert.equal(isWebLink(url), true, url)
+  for (const url of ['javascript:alert(1)', 'data:text/html,x', '//evil.com', 'mailto:a@b.c', ' https://x.com', 'httpsx://x']) assert.equal(isWebLink(url), false, url)
 })
