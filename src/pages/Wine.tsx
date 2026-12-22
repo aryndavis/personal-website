@@ -58,7 +58,7 @@ export default function WinePage({ slug }: { slug?: string }) {
 
       {slug !== undefined && !open && (
         <PixelWindow title="error.exe" tone="pink" className="error-window">
-          <p className="error-line">
+          <p className="error-line" role="alert">
             <span className="error-badge" aria-hidden="true">×</span> ERROR! That bottle isn’t in the cellar.
           </p>
           <a className="pixel-button" href={href(section.path)}>

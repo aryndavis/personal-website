@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AboutWindow from '../components/home/AboutWindow'
 import BootWindow from '../components/home/BootWindow'
 import CurrentlyWindow from '../components/home/CurrentlyWindow'
@@ -35,6 +35,13 @@ type WindowId = 'about' | 'currently' | 'school' | 'mail' | SectionKey
 export default function Home() {
   const [closed, setClosed] = useState<WindowId[]>([])
   const close = (id: WindowId) => () => setClosed((list) => [...list, id])
+  // The close button goes away with its window, so focus moves to "Reopen", which stays put.
+  const reopen = useRef<HTMLButtonElement>(null)
+  const closedCount = useRef(0)
+  useEffect(() => {
+    if (closed.length > closedCount.current) reopen.current?.focus()
+    closedCount.current = closed.length
+  }, [closed.length])
   const isOpen = (id: WindowId) => !closed.includes(id)
   const featured = featuredProject
 
@@ -59,7 +66,10 @@ export default function Home() {
         {featured && <FeaturedProject featured={featured} />}
       </section>
 
-      <section className="desktop" aria-labelledby="about-title">
+      <section className="desktop" aria-labelledby="desktop-title">
+        <h2 id="desktop-title" className="sr-only">
+          Desktop
+        </h2>
         <div className="desktop-windows">
           {isOpen('about') && <AboutWindow onClose={close('about')} />}
 
@@ -72,7 +82,7 @@ export default function Home() {
           {isOpen('mail') && <MailWindow onClose={close('mail')} />}
 
           {closed.length > 0 && (
-            <button type="button" className="pixel-button reopen" onClick={() => setClosed([])}>
+            <button type="button" className="pixel-button reopen" ref={reopen} onClick={() => setClosed([])}>
               ↺ Reopen {closed.length} {closed.length === 1 ? 'window' : 'windows'}
             </button>
           )}

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { formatDate, type Entry } from '../content/types'
+import { isWebLink } from '../links'
 import { href } from '../router'
 import Popup from './Popup'
 
@@ -36,7 +37,7 @@ export default function PostDialog({ entry, fileName, closePath, prev, next, met
       <PostBody blocks={entry.body} />
       {metaAfterBody && meta}
       {metaAfterBody && <Tags tags={entry.tags} />}
-      {entry.substackUrl && (
+      {entry.substackUrl && isWebLink(entry.substackUrl) && (
         <p className="substack-note">
           Also published on Substack.{' '}
           <a className="pixel-button secondary" href={entry.substackUrl} target="_blank" rel="noopener noreferrer">
