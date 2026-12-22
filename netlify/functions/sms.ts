@@ -34,6 +34,12 @@ export default async (request: Request) => {
         await store.setJSON(key, value)
       },
       delete: (key) => store.delete(key),
+      getVersioned: async (key) => {
+        const found = await store.getWithMetadata(key, { type: 'json' })
+        return found ? { value: found.data, version: found.etag ?? '' } : null
+      },
+      // Netlify Blobs' conditional writes: onlyIfMatch for "still this version", onlyIfNew for "doesn't exist yet".
+      setIf: async (key, value, version) => (await store.setJSON(key, value, version === null ? { onlyIfNew: true } : { onlyIfMatch: version })).modified,
     },
     readTextNotes: async () => (await readNotes(github)).notes,
     publish: (note, message) => appendNote(github, note, message),
