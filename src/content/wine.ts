@@ -1,8 +1,8 @@
-import { withBuiltInPairings } from './pairings'
-import { guessStyle, tastingNotes, type TastingNote } from './tastingNotes'
-import { isTextNote } from './textNote'
-import type { WinePost } from './types'
-import texted from './wine.texts.json'
+import { withBuiltInPairings } from './pairings.ts'
+import { guessStyle, tastingNotes, type TastingNote } from './tastingNotes.ts'
+import { isTextNote } from './textNote.ts'
+import type { WinePost } from './types.ts'
+import texted from './wine.texts.json' with { type: 'json' }
 
 // Gen Z With A Glass. Two kinds of posts; newest can go anywhere, the site sorts by date.
 //

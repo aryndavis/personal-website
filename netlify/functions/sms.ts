@@ -12,14 +12,35 @@ import type { Config } from '@netlify/functions'
 import { tastingNotes, type TastingNote } from '../../src/content/tastingNotes.ts'
 import { guides, handNotes } from '../../src/content/wine.ts'
 import { appendNote, readNotes, type GitHubConfig } from '../lib/github.ts'
-import { handleSms } from '../lib/sms.ts'
+import { handleSms, type Store } from '../lib/sms.ts'
 import { wineDomain } from '../../src/site.ts'
 
 const env = (name: string) => Netlify.env.get(name) ?? ''
 
+/** The parts of a Netlify Blobs store the texting flow uses. */
+type Blobs = Pick<ReturnType<typeof getStore>, 'get' | 'setJSON' | 'delete' | 'getWithMetadata'>
+
+/**
+ * The texting flow's store, on Netlify Blobs. Conditional writes use the blob's etag: onlyIfMatch for "still this
+ * version", onlyIfNew for "doesn't exist yet".
+ */
+export function blobsStore(blobs: Blobs): Store {
+  return {
+    get: (key) => blobs.get(key, { type: 'json' }),
+    set: async (key, value) => {
+      await blobs.setJSON(key, value)
+    },
+    delete: (key) => blobs.delete(key),
+    getVersioned: async (key) => {
+      const found = await blobs.getWithMetadata(key, { type: 'json' })
+      return found ? { value: found.data, version: found.etag ?? '' } : null
+    },
+    setIf: async (key, value, version) => (await blobs.setJSON(key, value, version === null ? { onlyIfNew: true } : { onlyIfMatch: version })).modified,
+  }
+}
+
 export default async (request: Request) => {
   const github: GitHubConfig = { token: env('GITHUB_TOKEN'), repo: env('GITHUB_REPO') || 'aryndavis/personal-website', branch: 'main' }
-  const store = getStore({ name: 'sms', consistency: 'strong' })
 
   return handleSms(request, {
     authToken: env('TWILIO_AUTH_TOKEN'),
@@ -28,19 +49,7 @@ export default async (request: Request) => {
     publishing: env('SMS_PUBLISHING') === 'on' && Boolean(github.token),
     timeZone: env('SMS_TIMEZONE') || 'America/New_York',
     wineUrl: wineDomain.url,
-    store: {
-      get: (key) => store.get(key, { type: 'json' }),
-      set: async (key, value) => {
-        await store.setJSON(key, value)
-      },
-      delete: (key) => store.delete(key),
-      getVersioned: async (key) => {
-        const found = await store.getWithMetadata(key, { type: 'json' })
-        return found ? { value: found.data, version: found.etag ?? '' } : null
-      },
-      // Netlify Blobs' conditional writes: onlyIfMatch for "still this version", onlyIfNew for "doesn't exist yet".
-      setIf: async (key, value, version) => (await store.setJSON(key, value, version === null ? { onlyIfNew: true } : { onlyIfMatch: version })).modified,
-    },
+    store: blobsStore(getStore({ name: 'sms', consistency: 'strong' })),
     readTextNotes: async () => (await readNotes(github)).notes,
     publish: (note, message) => appendNote(github, note, message),
     slugFor: (note: TastingNote, published: TastingNote[]) => {
