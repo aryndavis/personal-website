@@ -488,7 +488,7 @@ export const projects: Project[] = [
       },
       {
         type: 'p',
-        text: 'I made this video for Culture, Media, and Education at Teachers College, Columbia University. The assignment was to interview someone at a New York City nonprofit working on a social issue I care about, and show viewers what taking action on it looks like. Reading the Times ranking and reaching out to education nonprofits, I kept coming back to class size: what happens when a teacher can’t manage behavior or reach students at different levels, and when students feel overwhelmed in the room. So I talked to Leonie, the executive director of Class Size Matters.',
+        text: 'I made this video for MSTU 5002, Culture, Media, and Education, at Teachers College, Columbia University. The assignment was to interview someone at a New York City nonprofit working on a social issue I care about, and show viewers what taking action on it looks like. Reading the Times ranking and reaching out to education nonprofits, I kept coming back to class size: what happens when a teacher can’t manage behavior or reach students at different levels, and when students feel overwhelmed in the room. So I talked to Leonie, the executive director of Class Size Matters.',
       },
       {
         type: 'image',
