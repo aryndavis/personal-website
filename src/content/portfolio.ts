@@ -382,7 +382,7 @@ export const projects: Project[] = [
     role: 'Co-author and presentation designer',
     audience: 'Adults learning chess informally',
     format: 'Final paper with redesign mockups, and a presentation',
-    summary: 'Four redesigns that teach adult novices why and when to make a chess move, not just how, grounded in CTML and social constructivism. The paper earned an A.',
+    summary: 'Adult novices on Duolingo Chess can play the right move without knowing why it works or when to use it. We traced that to five design gaps and built four redesigns to close them. The paper earned an A.',
     tags: ['instructional design', 'social constructivism', 'redesign'],
     cover: {
       src: 'images/portfolio/duolingo-redesign-movetalk.jpg',
@@ -401,18 +401,35 @@ export const projects: Project[] = [
           ', my classmate and I could finish every exercise and still couldn’t say why a move worked or when we’d use it in a real game. This final paper turns that into a design problem: adult novices learn how to execute a move, but not why it’s good or when to play it.',
         ],
       },
+      { type: 'h', text: 'At a glance' },
+      {
+        type: 'list',
+        items: [
+          [{ text: 'The problem:', strong: true }, ' Duolingo teaches how to make a move. Learners also need to know why it works and when to use it, and nothing in the app asks for either.'],
+          [{ text: 'Five gaps behind it:', strong: true }, ' new terms like “control the center” arrive with no introduction, exercises ask for moves but never for reasons, Oscar’s one-line hints can’t answer a follow-up question, every hint disappears in the Games tab, and there’s nobody to talk a game through with.'],
+          [{ text: 'Four redesigns:', strong: true }, ' an opening lesson and a reflective lesson in each unit, an Ask button for Oscar, MoveTalk games with a human mentor, and a Daily Puzzle that asks for a reason and a confidence rating along with the move.'],
+          [{ text: 'My part:', strong: true }, ' the social constructivism analysis, MoveTalk, Daily Puzzle, and the presentation.'],
+          [{ text: 'Grade:', strong: true }, ' an A.'],
+        ],
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-movetalk.jpg',
+        alt: 'A MoveTalk slide: a phone mockup of a live game where the learner proposes Nd5–c7+, explains that it checks the king and attacks the rook, and the mentor replies with a question, beside five numbered notes on the theory behind each part of the screen.',
+        caption: 'MoveTalk, the learner’s side: explain the move first, then hear back from a mentor.',
+      },
       {
         type: 'p',
         text: 'It was the final project for MSTU 4083, Instructional Design of Educational Technology, at Teachers College, Columbia University. We designed for Jordan, a graduate student who studies on their phone in 10 to 15 minute sessions and wants enough strategy to play friends in person.',
       },
-      { type: 'h', text: 'Four redesigns' },
+      { type: 'h', text: 'The redesigns, and the gaps they close' },
       {
         type: 'list',
         items: [
-          'Curriculum redesign: a pre-training lesson at the start of each unit (what an opening is, before the Italian Game) and a reflective lesson at the end that asks learners to explain a move in their own words.',
-          'Talk to Oscar: an Ask button in lessons, so a learner stuck on “Bring your bishop into play” can ask why and get an answer with the pieces highlighted on the board.',
-          'MoveTalk: live games with a human mentor, who sees the learner’s lesson progress and answers a proposed move with a guiding question.',
-          'Daily Puzzle: one position a day, drawn from finished units and recent mistakes, where the learner commits to a move, explains it, and rates their confidence before any feedback.',
+          'Curriculum redesign (for the missing introductions and the move-only practice): a pre-training lesson at the start of each unit (what an opening is, before the Italian Game) and a reflective lesson at the end that asks learners to explain a move in their own words.',
+          'Talk to Oscar (for hints that can’t explain themselves): an Ask button in lessons, so a learner stuck on “Bring your bishop into play” can ask why and get an answer with the pieces highlighted on the board.',
+          'MoveTalk (for the Games tab’s missing support and the missing conversation): live games with a human mentor, who sees the learner’s lesson progress and answers a proposed move with a guiding question.',
+          'Daily Puzzle (a bridge from lessons to unsupported games): one position a day, drawn from finished units and recent mistakes, where the learner commits to a move, explains it, and rates their confidence before any feedback.',
         ],
       },
       { type: 'h', text: 'MoveTalk' },
@@ -429,7 +446,7 @@ export const projects: Project[] = [
       { type: 'h', text: 'Daily Puzzle' },
       {
         type: 'p',
-        text: 'Chess.com’s daily puzzle asks for the right move. Ours asks for the move, a one-line reason, and a confidence rating, then a plan for the next game. It follows Zimmerman’s phases of self-regulated learning: the learner picks what to practice, explains and rates each move, and writes what they’ll watch for next time. Hints highlight the key squares and give less each time. After a second miss, the answer appears with an explanation, and the tactic comes back in a later puzzle.',
+        text: 'Chess.com’s daily puzzle asks for the right move. Ours asks for the move, a one-line reason, and a confidence rating, then a plan for the next game. It follows Zimmerman’s phases of self-regulated learning: the learner picks what to practice, explains each move, rates it, and writes what they’ll watch for next time. Hints highlight the key squares and give less each time. After a second miss, the answer appears with an explanation, and the tactic comes back in a later puzzle.',
       },
       {
         type: 'image',
@@ -441,10 +458,10 @@ export const projects: Project[] = [
         type: 'p',
         text: 'I wrote the social constructivism analysis, designed MoveTalk and Daily Puzzle, and made the presentation: an arcade-themed deck with a score counter and pixel hearts that opens on “Let’s play chess, together!” and ends on “Thank you for playing!”',
       },
-      { type: 'h', text: 'How it went' },
+      { type: 'h', text: 'What we’d test next' },
       {
         type: 'p',
-        text: 'The paper got an A. We named its weak spots ourselves: mentors won’t always be online when someone studies at midnight, a mentor’s skill decides how much a learner gets out of MoveTalk, and learners might click through hints and confidence ratings without thinking. Only testing with real learners would show how much of the design holds up.',
+        text: 'We named the design’s weak spots ourselves: mentors won’t always be online when someone studies at midnight, a mentor’s skill decides how much a learner gets out of MoveTalk, and learners might click through hints and confidence ratings without thinking. Only testing with real learners would show how much of the design holds up.',
       },
     ],
   },
