@@ -169,7 +169,6 @@ async function lastPosted(store: Store): Promise<{ id?: string; slug?: string }>
 type YesOutcome =
   | { kind: 'none' | 'already' | 'posting' | 'ask' | 'wrong' | 'discarded' }
   | { kind: 'resend'; pending: Pending; code: string }
-  | { kind: 'limit'; code: string }
   | { kind: 'post'; pending: Pending }
 
 type EditOutcome = { kind: 'none' | 'locked' } | { kind: 'error'; error: string } | { kind: 'edited'; note: TastingNote; code: string }
@@ -201,18 +200,23 @@ async function update<R>(store: Store, key: string, decide: (value: unknown) => 
   throw new Busy(`${key} kept changing`)
 }
 
-/** Adds one to a counter, unless it's already at `limit`. False when it is, or when too many texts are racing to tell. */
-async function countUnder(store: Store, key: string, limit = Infinity): Promise<boolean> {
-  try {
-    return await update(store, key, (value) => {
-      const count = Number(value ?? 0)
-      return count >= limit ? { result: false } : { write: count + 1, result: true }
-    })
-  } catch (error) {
-    if (error instanceof Busy) return false
-    throw error
-  }
-}
+/**
+ * Adds one to a counter, unless it's already at `limit` (false). A slot taken this way is held even by texts arriving
+ * together, so it's how every daily limit is enforced. When too many texts race for it, this throws Busy rather than
+ * reporting the limit as reached: the texter gets "try again", not silence.
+ */
+const countUnder = (store: Store, key: string, limit = Infinity) =>
+  update(store, key, (value) => {
+    const count = Number(value ?? 0)
+    return count >= limit ? { result: false } : { write: count + 1, result: true }
+  })
+
+/** Gives back a slot taken with countUnder. A failure is logged: the slot stays used, which only errs on the strict side. */
+const giveBack = (store: Store, key: string) =>
+  update(store, key, (value) => {
+    const count = Number(value ?? 0)
+    return count > 0 ? { write: count - 1, result: undefined } : { result: undefined }
+  }).catch((error) => console.error(`sms: couldn't give back a slot in ${key}: ${(error as Error)?.message ?? String(error)}`))
 
 /** Clears the waiting preview, but only if it's still note `id` (a newer one texted meanwhile stays). */
 const clearPending = (store: Store, id: string) =>
@@ -354,10 +358,14 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
   if (command === 'help' || command === 'wine help') return twiml(`Text a tasting note like this (only the first line is required):\n\n${TEXT_TEMPLATE}\n\n${EDIT_HELP}`)
 
   if (command === 'no' || command === 'n') {
-    const pending = await waitingNote(deps)
-    if (pending && isPosting(pending, deps.now().getTime())) return twiml('That note is already being posted, so it can’t be discarded now.')
-    await deps.store.delete(PENDING)
-    return twiml('Discarded. Nothing was posted.')
+    const now = deps.now().getTime()
+    // Conditional like every other change to the preview, so a YES claiming it at the same moment can't be undone.
+    const posting = await update(deps.store, PENDING, (value) => {
+      const pending = waiting(value, now)
+      if (pending && isPosting(pending, now)) return { result: true }
+      return { write: value === null ? undefined : null, result: false }
+    })
+    return twiml(posting ? 'That note is already being posted, so it can’t be discarded now.' : 'Discarded. Nothing was posted.')
   }
 
   // "YES 1234", "yes, 1234" or "YES1234". Only digits count as a code, so "yes please" asks for it without using up a try.
@@ -365,11 +373,13 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
   if (yes) {
     const now = deps.now().getTime()
     const guessed = yes[1]
-    if (guessed && Number((await deps.store.get(`wrong/${today}`)) ?? 0) >= MAX_WRONG_CODES_PER_DAY) {
+    const wrongKey = `wrong/${today}`
+    // A guess takes one of the day's wrong-code slots before it's checked, so texts arriving together can't all be
+    // checked against the same count. The slot is given back below unless the guess turns out wrong.
+    if (guessed && !(await countUnder(deps.store, wrongKey, MAX_WRONG_CODES_PER_DAY))) {
       return twiml(`There have been ${MAX_WRONG_CODES_PER_DAY} wrong codes today, so codes aren’t checked again until tomorrow. Nothing was posted.`)
     }
     const posted = await lastPosted(deps.store)
-    const postsToday = Number((await deps.store.get(`posts/${today}`)) ?? 0)
     // One decision per version of the preview: of texts arriving together, only one can use it at a time.
     const outcome = await update(deps.store, PENDING, (value): { write?: unknown; result: YesOutcome } => {
       const pending = waiting(value, now)
@@ -386,10 +396,10 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
         const wrong = (pending.wrong ?? 0) + 1
         return { write: wrong >= MAX_WRONG_CODES ? null : { ...pending, wrong }, result: { kind: wrong >= MAX_WRONG_CODES ? 'discarded' : 'wrong' } }
       }
-      if (postsToday >= MAX_POSTS_PER_DAY) return { result: { kind: 'limit', code: pending.code } }
       // Claimed for this YES: edits and other YES texts are turned away until it's done.
       return { write: { ...pending, posting: now }, result: { kind: 'post', pending } }
     })
+    if (guessed && outcome.kind !== 'wrong' && outcome.kind !== 'discarded') await giveBack(deps.store, wrongKey)
     switch (outcome.kind) {
       case 'none':
         return twiml(NOTHING_WAITING)
@@ -403,23 +413,38 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
         return twiml('Reply YES with the code from the preview, like "YES 1234".')
       case 'wrong':
       case 'discarded':
-        await countUnder(deps.store, `wrong/${today}`)
         return twiml(
           outcome.kind === 'wrong'
             ? 'That code doesn’t match the preview. Your preview is still saved; check the code and try again.'
             : `That code didn’t match ${MAX_WRONG_CODES} times, so the preview was discarded and nothing was posted. Text the note again to start over.`,
         )
-      case 'limit':
-        return twiml(`That’s ${MAX_POSTS_PER_DAY} posts today, the daily limit. Your preview is saved; reply YES ${outcome.code} tomorrow.`)
     }
     const { pending } = outcome
     const { note } = pending
+    const postsKey = `posts/${today}`
+    // Releases this YES's claim so YES can try again, unless a newer preview has replaced this one meanwhile.
+    const releaseClaim = () =>
+      update(deps.store, PENDING, (value) => ({ write: (value as { id?: string } | null)?.id === pending.id ? { ...(value as object), posting: false } : undefined, result: undefined })).catch(() => {})
+    // The day's post slot is taken now, while this YES holds the claim, so two previews confirmed together can't
+    // both slip under the limit, and the post is counted even if the cleanup after publishing fails.
+    let underLimit: boolean
+    try {
+      underLimit = await countUnder(deps.store, postsKey, MAX_POSTS_PER_DAY)
+    } catch (error) {
+      await releaseClaim()
+      throw error
+    }
+    if (!underLimit) {
+      await releaseClaim()
+      return twiml(`That’s ${MAX_POSTS_PER_DAY} posts today, the daily limit. Your preview is saved; reply YES ${pending.code} tomorrow.`)
+    }
     let slug: string
     try {
       const published = (await deps.readTextNotes()).filter(isTextNote)
       // Already posted (say, the preview couldn't be cleared after an earlier YES): don't post it twice.
       const alreadyPosted = published.find((existing) => JSON.stringify(existing) === JSON.stringify(note))
       if (alreadyPosted) {
+        await giveBack(deps.store, postsKey)
         await clearPending(deps.store, pending.id).catch(() => {})
         return twiml(`That one’s already posted: ${deps.wineUrl}/${deps.slugFor(note, published.filter((n) => n !== alreadyPosted))}`)
       }
@@ -427,8 +452,8 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
       await deps.publish(note, `Add tasting note by text: ${note.wine} ${note.vintage}`)
     } catch (error) {
       console.error(`sms: publish failed: ${(error as Error)?.stack ?? String(error)}`)
-      // Release the claim so YES can try again, unless a newer preview has replaced this one meanwhile.
-      await update(deps.store, PENDING, (value) => ({ write: (value as { id?: string } | null)?.id === pending.id ? { ...(value as object), posting: false } : undefined, result: undefined })).catch(() => {})
+      await giveBack(deps.store, postsKey)
+      await releaseClaim()
       return twiml(`I couldn’t post that just now. Your preview is still saved, so reply YES ${pending.code} to try again.`)
     }
     // It's posted. Bookkeeping failures after this point must not make it look unposted (a second YES
@@ -436,7 +461,6 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
     try {
       await deps.store.set(POSTED, { id: pending.id, slug })
       await clearPending(deps.store, pending.id)
-      await countUnder(deps.store, `posts/${today}`)
     } catch (error) {
       console.error(`sms: posted, but clearing the preview failed: ${(error as Error)?.stack ?? String(error)}`)
     }

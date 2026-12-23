@@ -33,9 +33,16 @@ export function blobsStore(blobs: Blobs): Store {
     delete: (key) => blobs.delete(key),
     getVersioned: async (key) => {
       const found = await blobs.getWithMetadata(key, { type: 'json' })
-      return found ? { value: found.data, version: found.etag ?? '' } : null
+      if (!found) return null
+      // Without an etag there is nothing to make the next write conditional on, and an empty onlyIfMatch is
+      // ignored by the library (the write would land unconditionally). Fail instead of losing the guarantee.
+      if (!found.etag) throw new Error(`Netlify Blobs returned ${key} without an etag`)
+      return { value: found.data, version: found.etag }
     },
-    setIf: async (key, value, version) => (await blobs.setJSON(key, value, version === null ? { onlyIfNew: true } : { onlyIfMatch: version })).modified,
+    setIf: async (key, value, version) => {
+      if (version === '') throw new Error(`A conditional write to ${key} needs a version`)
+      return (await blobs.setJSON(key, value, version === null ? { onlyIfNew: true } : { onlyIfMatch: version })).modified
+    },
   }
 }
 

@@ -161,6 +161,129 @@ test('a burst of texts sent at once can’t get past the daily text limit', asyn
   assert.equal(data.get(`texts/${TODAY}`), 60)
 })
 
+test('guesses sent together can’t get past the daily wrong-code limit: with one slot left, only one is checked', async () => {
+  const { data, published, signed, deliver } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  data.set(`wrong/${TODAY}`, 9)
+  const requests = await Promise.all(Array.from({ length: 6 }, (_, i) => signed(`YES ${i + 1000}`)))
+  const replies = await quietly(() => Promise.all(requests.map((request) => deliver(request))))
+  assert.equal(replies.filter((r) => r.reply === DOESNT_MATCH).length, 1)
+  assert.equal(replies.filter((r) => /^There have been 10 wrong codes today/.test(r.reply ?? '')).length, 5)
+  assert.equal(data.get(`wrong/${TODAY}`), 10)
+  assert.equal(published.length, 0)
+})
+
+test('a right code doesn’t use up one of the day’s wrong-code slots', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  data.set(`wrong/${TODAY}`, 4)
+  assert.match((await send('YES 0427')).reply, /^Posted!/)
+  assert.equal(data.get(`wrong/${TODAY}`), 4)
+  assert.equal(published.length, 1)
+})
+
+test('NO that read the preview before YES claimed it doesn’t discard it, and says it’s being posted', async () => {
+  let reachedPublish
+  const atPublish = new Promise((resolve) => (reachedPublish = resolve))
+  let releasePublish
+  const publishGate = new Promise((resolve) => (releasePublish = resolve))
+  const data = new Map()
+  const store = memoryStore(data)
+  const { setIf } = store
+  let held = false
+  // Holds NO's write until YES has claimed the preview and is publishing: NO read it before the claim.
+  store.setIf = async (key, value, version) => {
+    if (key === 'pending' && value === null && !held) {
+      held = true
+      await atPublish
+    }
+    return setIf(key, value, version)
+  }
+  const published = []
+  const { send } = setup({
+    store,
+    readTextNotes: async () => [...published],
+    publish: async (note) => {
+      reachedPublish()
+      await publishGate
+      published.push(note)
+    },
+  })
+  data.set('pending', pendingWithCode('0427'))
+  const no = send('NO')
+  const yes = send('YES 0427')
+  assert.equal((await no).reply, 'That note is already being posted, so it can’t be discarded now.')
+  releasePublish()
+  assert.match((await yes).reply, /^Posted!/)
+  assert.equal(published.length, 1)
+})
+
+test('NO with nothing waiting writes nothing', async () => {
+  const { data, send } = setup()
+  assert.equal((await send('NO')).reply, 'Discarded. Nothing was posted.')
+  assert.equal(data.has('pending'), false)
+})
+
+test('the day’s post slot is taken before publishing and given back when publishing fails', async () => {
+  let counted
+  const { data, send } = setup({
+    publish: async () => {
+      counted = data.get(`posts/${TODAY}`)
+      throw new Error('GitHub is down')
+    },
+  })
+  data.set('pending', pendingWithCode('0427'))
+  data.set(`posts/${TODAY}`, 3)
+  assert.match((await quietly(() => send('YES 0427'))).reply, /^I couldn’t post that just now/)
+  assert.equal(counted, 4)
+  assert.equal(data.get(`posts/${TODAY}`), 3)
+  assert.equal(data.get('pending').posting, false)
+})
+
+test('at the daily post limit, YES leaves the preview saved and unclaimed, so it can post tomorrow', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  data.set(`posts/${TODAY}`, 10)
+  assert.equal((await send('YES 0427')).reply, 'That’s 10 posts today, the daily limit. Your preview is saved; reply YES 0427 tomorrow.')
+  assert.equal(data.get('pending').posting, false)
+  assert.equal(data.get(`posts/${TODAY}`), 10)
+  assert.equal(published.length, 0)
+})
+
+test('a note that’s already posted gives its post slot back', async () => {
+  const note = pendingWithCode('0427').note
+  const { data, send } = setup({ readTextNotes: async () => [note] })
+  data.set('pending', pendingWithCode('0427'))
+  data.set(`posts/${TODAY}`, 2)
+  assert.match((await send('YES 0427')).reply, /^That one’s already posted/)
+  assert.equal(data.get(`posts/${TODAY}`), 2)
+  assert.equal(data.get('pending'), null)
+})
+
+test('when the post counter can’t be reserved, the claim is released and the texter is told to try again', async () => {
+  const data = new Map()
+  const store = memoryStore(data)
+  const { setIf } = store
+  // Another text always changes the counter first.
+  store.setIf = async (key, value, version) => (key.startsWith('posts/') ? false : setIf(key, value, version))
+  const { published, send } = setup({ store })
+  data.set('pending', pendingWithCode('0427'))
+  assert.equal((await quietly(() => send('YES 0427'))).reply, 'Something went wrong on my end. Try again in a minute.')
+  assert.equal(data.get('pending').posting, false)
+  assert.equal(published.length, 0)
+})
+
+test('when the wrong-code counter can’t be reserved, the guess isn’t checked and the texter is told to try again', async () => {
+  const data = new Map()
+  const store = memoryStore(data)
+  const { setIf } = store
+  store.setIf = async (key, value, version) => (key.startsWith('wrong/') ? false : setIf(key, value, version))
+  const { send } = setup({ store })
+  data.set('pending', pendingWithCode('0427'))
+  assert.equal((await quietly(() => send('YES 1111'))).reply, 'Something went wrong on my end. Try again in a minute.')
+  assert.equal(data.get('pending').wrong, 0)
+})
+
 // ---------- replays and the owner check ----------
 
 test('a replayed signed request is handled once: the copy gets no reply and changes nothing', async () => {

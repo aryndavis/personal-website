@@ -44,3 +44,16 @@ test('a conditional write sends onlyIfMatch for a version, onlyIfNew for none, a
   assert.equal(await blobsStore(lost).setIf('sids/SM1', 5, null), false)
   assert.deepEqual(lost.calls, [['setJSON', 'sids/SM1', 5, { onlyIfNew: true }]])
 })
+
+test('a versioned read with no etag fails instead of letting the next write land unconditionally', async () => {
+  const blobs = fakeBlobs({ found: { data: { n: 3 } } })
+  await assert.rejects(blobsStore(blobs).getVersioned('pending'), /pending without an etag/)
+  const empty = fakeBlobs({ found: { data: { n: 3 }, etag: '' } })
+  await assert.rejects(blobsStore(empty).getVersioned('pending'), /without an etag/)
+})
+
+test('a conditional write with an empty version is refused before reaching the store', async () => {
+  const blobs = fakeBlobs()
+  await assert.rejects(blobsStore(blobs).setIf('pending', { v: 1 }, ''), /A conditional write to pending needs a version/)
+  assert.deepEqual(blobs.calls, [])
+})
