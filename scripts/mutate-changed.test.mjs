@@ -1,7 +1,7 @@
 // The CI step that picks which files to mutation-test and which tests to run against them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { importsOf, isMutable, planRun, resolveModule, testsLoading } from './mutate-changed.mjs'
+import { changedRanges, importsOf, isMutable, planRun, resolveModule, testsLoading } from './mutate-changed.mjs'
 
 test('the files Stryker mutates come from its config: server code, site logic, wine logic, and build scripts', () => {
   for (const file of [
@@ -144,4 +144,62 @@ test('in this repo, the routing tests reach routes.ts through Vite and pairings.
   const imports = (file) => importsOf(file)
   assert.deepEqual(testsLoading('src/routes.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
   assert.deepEqual(testsLoading('src/content/pairings.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
+})
+
+test('only the lines a branch added or changed are mutated, as Stryker line ranges', () => {
+  const diff = [
+    'diff --git a/src/content/wine.ts b/src/content/wine.ts',
+    'index 76aa883..be771e3 100644',
+    '--- a/src/content/wine.ts',
+    '+++ b/src/content/wine.ts',
+    '@@ -1,2 +1,2 @@ import',
+    '-old one',
+    '-old two',
+    '+new one',
+    // An added line whose text is "++ b/src/fake.ts" looks like a header, but it's still a line of the hunk.
+    '+++ b/src/fake.ts',
+    '@@ -40 +41 @@ export',
+    '-x',
+    // Not one of the hunk's lines, so the added line after it is still part of the hunk.
+    '\\ No newline at end of file',
+    '+++ b/src/other.ts',
+    '@@ -90,3 +89,0 @@ removed lines only',
+    '-a',
+    '-b',
+    '-c',
+    // Ten or more lines on each side.
+    '@@ -100,12 +97,11 @@',
+    ...Array.from({ length: 12 }, (_, i) => `-gone ${i}`),
+    ...Array.from({ length: 10 }, (_, i) => `+new ${i}`),
+    '+++ b/src/third.ts',
+    'diff --git a/src/new.ts b/src/new.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/new.ts',
+    '@@ -0,0 +1,2 @@',
+    '+one',
+    '+two',
+    'diff --git a/src/gone.ts b/src/gone.ts',
+    '--- a/src/gone.ts',
+    '+++ /dev/null',
+    '@@ -1,2 +0,0 @@',
+    '-one',
+    '-two',
+    '',
+  ].join('\n')
+  assert.deepEqual(
+    [...changedRanges(diff)],
+    [
+      ['src/content/wine.ts', ['src/content/wine.ts:1-2', 'src/content/wine.ts:41-41', 'src/content/wine.ts:97-107']],
+      ['src/new.ts', ['src/new.ts:1-2']],
+    ],
+  )
+})
+
+test('a hunk header counts only at the start of a line', () => {
+  assert.deepEqual([...changedRanges(['+++ b/a.ts', 'note @@ -1 +5 @@'].join('\n'))], [])
+})
+
+test('an empty diff changes nothing', () => {
+  assert.deepEqual([...changedRanges('')], [])
 })
