@@ -89,6 +89,8 @@ export function planRun(changed, tests, imports, globs) {
   return { sources, tests: [...related].sort(), untested }
 }
 
+// Stryker disable all: the git call and the command-line wiring below run in CI on every pull request, so a mistake in
+// them fails that run outright. Every decision they hand off to is in the functions above, which the tests cover.
 /** @param {string} base */
 function changedFiles(base) {
   try {

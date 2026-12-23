@@ -37,14 +37,19 @@ test('imports are resolved from the importing file; packages, comments, and stri
       "export { a } from './digest-markdown.mjs'",
       "import { again } from '../src/site.ts'",
       "const lazy = await import('../netlify/lib/sms.ts')",
+    "const legacy = require('./old-helper.cjs')",
       "// import { x } from './in-a-comment.mjs'",
       "const text = \"import { y } from './in-a-string.mjs'\"",
     ].join('\n'),
   }
   assert.deepEqual(
     importsOf('scripts/page-html.mjs', (path) => files[path]),
-    ['src/site.ts', 'scripts/digest-markdown.mjs', 'netlify/lib/sms.ts'],
+    ['src/site.ts', 'scripts/digest-markdown.mjs', 'netlify/lib/sms.ts', 'scripts/old-helper.cjs'],
   )
+})
+
+test('with no reader given, files are read from the repo root', () => {
+  assert.ok(importsOf('scripts/mutate-changed.mjs').includes('stryker.config.mjs'))
 })
 
 test('a test counts when it reaches the file through other modules of any code type, and cycles end', () => {
@@ -90,4 +95,14 @@ test('a glob list decides with exclusions winning over inclusions', () => {
   assert.equal(isMutable('lib/a/b.ts', globs), true)
   assert.equal(isMutable('lib/copy.ts', globs), false)
   assert.equal(isMutable('other/a.ts', globs), false)
+})
+
+test('an exclusion alone includes nothing, and an inclusion is never read as an exclusion', () => {
+  // A "!" glob only removes files: on its own it doesn't make anything mutable.
+  assert.equal(isMutable('scripts/other.mjs', ['!scripts/*.test.mjs']), false)
+  // Inclusions with no exclusions, including one whose text after the first character still matches the file.
+  assert.equal(isMutable('scripts/a.mjs', ['scripts/*.mjs']), true)
+  assert.equal(isMutable('scripts/a.mjs', ['**/*.mjs']), true)
+  // An exclusion only removes the files it matches.
+  assert.equal(isMutable('scripts/a.mjs', ['scripts/*.mjs', '!scripts/b.mjs', '!scripts/*.test.mjs']), true)
 })

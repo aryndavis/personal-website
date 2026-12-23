@@ -4,7 +4,8 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'public', 'reports', '.stryker-tmp'] },
+  // .claude holds agent worktrees: whole copies of the repo that would otherwise be linted twice and confuse the TypeScript parser.
+  { ignores: ['dist', 'node_modules', 'public', 'reports', '.stryker-tmp', '.claude'] },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
