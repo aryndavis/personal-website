@@ -374,6 +374,81 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: 'duolingo-chess-redesign',
+    track: 'curriculum',
+    title: 'Redesigning Duolingo Chess for strategic understanding',
+    date: '2026-12-16',
+    period: 'Dec 2026',
+    role: 'Co-author and presentation designer',
+    audience: 'Adults learning chess informally',
+    format: 'Final paper with redesign mockups, and a presentation',
+    summary: 'Four redesigns that teach adult novices why and when to make a chess move, not just how, grounded in CTML and social constructivism. The paper earned an A.',
+    tags: ['instructional design', 'social constructivism', 'redesign'],
+    cover: {
+      src: 'images/portfolio/duolingo-redesign-movetalk.jpg',
+      alt: 'A MoveTalk slide: a phone mockup of a live game where the learner proposes Nd5–c7+, explains that it checks the king and attacks the rook, and the mentor replies with a question, beside five numbered notes on the theory behind each part of the screen.',
+    },
+    links: [
+      { label: 'Read the paper (PDF) ↗', href: '/files/duolingo-chess-redesign.pdf' },
+      { label: 'See the presentation (PDF) ↗', href: '/files/duolingo-chess-redesign-slides.pdf' },
+    ],
+    body: [
+      {
+        type: 'p',
+        text: [
+          'Playing through Duolingo Chess for our ',
+          { text: 'October analysis', href: '/portfolio/curriculum/duolingo-chess-analysis' },
+          ', my classmate and I could finish every exercise and still couldn’t say why a move worked or when we’d use it in a real game. This final paper turns that into a design problem: adult novices learn how to execute a move, but not why it’s good or when to play it.',
+        ],
+      },
+      {
+        type: 'p',
+        text: 'It was the final project for MSTU 4083, Instructional Design of Educational Technology, at Teachers College, Columbia University. We designed for Jordan, a graduate student who studies on their phone in 10 to 15 minute sessions and wants enough strategy to play friends in person.',
+      },
+      { type: 'h', text: 'Four redesigns' },
+      {
+        type: 'list',
+        items: [
+          'Curriculum redesign: a pre-training lesson at the start of each unit (what an opening is, before the Italian Game) and a reflective lesson at the end that asks learners to explain a move in their own words.',
+          'Talk to Oscar: an Ask button in lessons, so a learner stuck on “Bring your bishop into play” can ask why and get an answer with the pieces highlighted on the board.',
+          'MoveTalk: live games with a human mentor, who sees the learner’s lesson progress and answers a proposed move with a guiding question.',
+          'Daily Puzzle: one position a day, drawn from finished units and recent mistakes, where the learner commits to a move, explains it, and rates their confidence before any feedback.',
+        ],
+      },
+      { type: 'h', text: 'MoveTalk' },
+      {
+        type: 'p',
+        text: 'Duolingo’s Games tab drops all support. Once a learner leaves a lesson, there are no hints, whether they’re playing Oscar, a friend, or a stranger. MoveTalk sits in between. Before playing a move, the learner writes why they want it and can ask their mentor. In the mockup, Jordan proposes Nd5–c7+, and Dana, the mentor, answers: “Nice, you spotted a double attack. Before you play it: is c7 defended?” A support meter fades as the learner improves, and practice games don’t touch their rating.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-mentor.jpg',
+        alt: 'The mentor’s side of MoveTalk: a phone mockup showing the learner’s unit and lesson progress, the move they’re considering with 70% confidence, their reasoning, and suggested coaching questions like “Is c7 defended?” and “What can Black do next?”, beside five numbered notes on the theory behind it.',
+        caption: 'The mentor sees the learner’s progress and confidence, and the app suggests questions so mentors coach instead of handing over answers.',
+      },
+      { type: 'h', text: 'Daily Puzzle' },
+      {
+        type: 'p',
+        text: 'Chess.com’s daily puzzle asks for the right move. Ours asks for the move, a one-line reason, and a confidence rating, then a plan for the next game. It follows Zimmerman’s phases of self-regulated learning: the learner picks what to practice, explains and rates each move, and writes what they’ll watch for next time. Hints highlight the key squares and give less each time. After a second miss, the answer appears with an explanation, and the tactic comes back in a later puzzle.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-daily-puzzle.jpg',
+        alt: 'A Daily Puzzle slide: a phone mockup titled “Find the fork” where the learner plays Ne4–f6+ with 70% confidence, explains “Check on the king and the knight hits the queen too,” and is asked what they’ll look for in their next game, beside five numbered notes on the theory behind it.',
+      },
+      { type: 'h', text: 'My role' },
+      {
+        type: 'p',
+        text: 'I wrote the social constructivism analysis, designed MoveTalk and Daily Puzzle, and made the presentation: an arcade-themed deck with a score counter and pixel hearts that opens on “Let’s play chess, together!” and ends on “Thank you for playing!”',
+      },
+      { type: 'h', text: 'How it went' },
+      {
+        type: 'p',
+        text: 'The paper got an A. We named its weak spots ourselves: mentors won’t always be online when someone studies at midnight, a mentor’s skill decides how much a learner gets out of MoveTalk, and learners might click through hints and confidence ratings without thinking. Only testing with real learners would show how much of the design holds up.',
+      },
+    ],
+  },
+  {
     slug: 'duolingo-chess-analysis',
     track: 'curriculum',
     title: 'A critical analysis of Duolingo Chess',
