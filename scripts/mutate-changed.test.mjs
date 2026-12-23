@@ -1,7 +1,7 @@
 // The CI step that picks which files to mutation-test and which tests to run against them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { importsOf, isMutable, planRun, testsLoading } from './mutate-changed.mjs'
+import { importsOf, isMutable, planRun, resolveModule, testsLoading } from './mutate-changed.mjs'
 
 test('the files Stryker mutates come from its config: server code, site logic, wine logic, and build scripts', () => {
   for (const file of [
@@ -105,4 +105,43 @@ test('an exclusion alone includes nothing, and an inclusion is never read as an 
   assert.equal(isMutable('scripts/a.mjs', ['**/*.mjs']), true)
   // An exclusion only removes the files it matches.
   assert.equal(isMutable('scripts/a.mjs', ['scripts/*.mjs', '!scripts/b.mjs', '!scripts/*.test.mjs']), true)
+})
+
+test('an import with no extension resolves the way Vite does: .ts, then .tsx, .mjs, .js, then a folder’s index file', () => {
+  const files = new Set(['src/routes.ts', 'src/routes.tsx', 'src/App.tsx', 'src/old.mjs', 'src/legacy.js', 'src/lib/index.ts', 'src/ui/index.tsx'])
+  const exists = (path) => files.has(path)
+  assert.equal(resolveModule('src/routes', exists), 'src/routes.ts')
+  assert.equal(resolveModule('src/App', exists), 'src/App.tsx')
+  assert.equal(resolveModule('src/old', exists), 'src/old.mjs')
+  assert.equal(resolveModule('src/legacy', exists), 'src/legacy.js')
+  assert.equal(resolveModule('src/lib', exists), 'src/lib/index.ts')
+  assert.equal(resolveModule('src/ui', exists), 'src/ui/index.tsx')
+  // A path that already names a code file is kept without a lookup, and one that matches nothing comes back as given.
+  assert.equal(resolveModule('src/site.ts', () => assert.fail('no lookup needed')), 'src/site.ts')
+  assert.equal(resolveModule('src/missing', exists), 'src/missing')
+  assert.equal(resolveModule('src/data.json', exists), 'src/data.json')
+})
+
+test('modules a test loads through Vite by their root path count as imports, and extensionless imports resolve', () => {
+  const files = {
+    'scripts/routing.test.mjs': [
+      "const pages = (await vite.ssrLoadModule('/src/routes.ts')).allPages()",
+      'const site = await vite.ssrLoadModule("/src/site")',
+      'const more = await vite.ssrLoadModule( `/src/content/school.ts` )',
+    ].join('\n'),
+    'src/routes.ts': "import { wines } from './content/wine'\nimport { x } from './missing'",
+  }
+  const exists = (path) => ['src/site.ts', 'src/content/wine.ts'].includes(path)
+  assert.deepEqual(importsOf('scripts/routing.test.mjs', (path) => files[path], exists), [
+    'src/routes.ts',
+    'src/site.ts',
+    'src/content/school.ts',
+  ])
+  assert.deepEqual(importsOf('src/routes.ts', (path) => files[path], exists), ['src/content/wine.ts', 'src/missing'])
+})
+
+test('in this repo, the routing tests reach routes.ts through Vite and pairings.ts through imports with no extension', () => {
+  const imports = (file) => importsOf(file)
+  assert.deepEqual(testsLoading('src/routes.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
+  assert.deepEqual(testsLoading('src/content/pairings.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
 })

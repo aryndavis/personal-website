@@ -31,20 +31,43 @@ export function isMutable(file, globs = config.mutate) {
   return included && !excluded
 }
 
+/** What an import with no extension can mean, in the order Vite tries them. */
+const EXTENSIONS = ['.ts', '.tsx', '.mjs', '.js']
+
 /**
- * The relative modules a file imports or re-exports, as repo-relative paths. Uses TypeScript's own scanner, so text
- * that only looks like an import (in a string or a comment) is not counted. Packages (no leading dot) are left out.
+ * The file an import path points to. `./content/wine` is `src/content/wine.ts`, and a folder means its index file,
+ * as Vite resolves them. A path that already names a code file, or matches nothing, is returned as given.
+ * @param {string} path repo-relative, as written after resolving `./` and `../`
+ * @param {(path: string) => boolean} exists
+ */
+export function resolveModule(path, exists) {
+  if (CODE.test(path)) return path
+  const candidates = [...EXTENSIONS.map((ext) => path + ext), ...EXTENSIONS.map((ext) => `${path}/index${ext}`)]
+  return candidates.find(exists) ?? path
+}
+
+/**
+ * The modules a file loads, as repo-relative paths: relative imports and re-exports (found with TypeScript's own
+ * scanner, so text that only looks like an import in a string or a comment is not counted), plus modules a test loads
+ * through Vite by their path from the repo root, like `vite.ssrLoadModule('/src/routes.ts')`. Packages are left out.
  * @param {string} file
  * @param {(path: string) => string} [read]
+ * @param {(path: string) => boolean} [exists]
  * @returns {string[]}
  */
-export function importsOf(file, read = (path) => readFileSync(join(ROOT, path), 'utf8')) {
-  const { importedFiles } = ts.preProcessFile(read(file), true, true)
-  const found = importedFiles
+export function importsOf(
+  file,
+  read = (path) => readFileSync(join(ROOT, path), 'utf8'),
+  exists = (path) => existsSync(join(ROOT, path)),
+) {
+  const text = read(file)
+  const { importedFiles } = ts.preProcessFile(text, true, true)
+  const imported = importedFiles
     .map(({ fileName }) => fileName)
     .filter((name) => name.startsWith('./') || name.startsWith('../'))
     .map((name) => relative(ROOT, resolve(ROOT, dirname(file), name)))
-  return [...new Set(found)]
+  const viteLoaded = [...text.matchAll(/ssrLoadModule\(\s*['"`]\/([^'"`]+)['"`]/g)].map((match) => match[1])
+  return [...new Set([...imported, ...viteLoaded].map((path) => resolveModule(path, exists)))]
 }
 
 /**
