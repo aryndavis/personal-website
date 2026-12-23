@@ -374,6 +374,78 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: 'teach4real',
+    track: 'curriculum',
+    title: 'Teach4Real: developing students’ judgment when using AI',
+    date: '2026-12-18',
+    period: 'Dec 2026',
+    role: 'Co-designer and prototype developer',
+    audience: 'Ninth-grade English students and their teachers',
+    format: 'Lesson design, a working prototype, and a final paper',
+    summary: 'A ninth-grade English lesson and an AI tool, School Mode, where students write their own idea first, check an AI answer against the text, and finish an exit ticket with no help. I built the working prototype.',
+    tags: ['AI literacy', 'lesson design', 'prototype'],
+    cover: {
+      src: 'images/portfolio/teach4real-school-mode.jpg',
+      alt: 'School Mode on a classroom computer: a student writes “Romeo falls in love too fast,” School Mode asks “What do you mean by that?”, and buttons below offer help like “I’m stuck” and “What does a word mean?”, beside the numbered lines of Romeo and Juliet.',
+    },
+    links: [
+      { label: 'Try the prototype ↗', href: 'https://aryndavis.github.io/teach4real/' },
+      { label: 'Read the paper (PDF) ↗', href: '/files/teach4real.pdf' },
+    ],
+    body: [
+      {
+        type: 'p',
+        text: 'Ask a chatbot what Juliet says when she meets Romeo, and it might tell you, with total confidence: “Love is a smoke raised with the fume of sighs.” Romeo says that line, not Juliet. Teach4Real’s Check an AI answer screen is built for moments like that. It splits an AI answer into claims, checks every quote against the reading, and asks the student to rule on each claim with evidence from the text.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/teach4real-check-ai.jpg',
+        alt: 'The Check an AI answer screen: five claims about Romeo and Juliet, each marked Supported, Not supported, or Can’t tell with a line number as evidence. One quote is flagged green as found in the reading but said by the wrong character, and another is flagged red as not found word for word.',
+        caption: 'One quote is real but credited to the wrong character. Another isn’t in the play at all.',
+      },
+      {
+        type: 'p',
+        text: 'A classmate and I designed it for Ethics, Equity, and Social Justice in Educational Technologies at Teachers College, Columbia University. Our student is Michael, a ninth grader who’s afraid of giving a wrong answer and asks AI what to write whenever he gets stuck. One study of nearly 1,000 high school math students shaped the whole design: students who practiced with a standard AI chat tool scored about 17% lower on an exam without it than students who practiced without AI, while students using a tutor built on teacher-written hints did about as well. So teachers write the guidance, and students finish on their own.',
+      },
+      { type: 'h', text: 'How the lesson works' },
+      {
+        type: 'list',
+        items: [
+          [{ text: 'Write first:', strong: true }, ' before any AI response, students jot down an idea, a detail they noticed, or a question.'],
+          [{ text: 'Talk it through:', strong: true }, ' they discuss it with a partner and can open School Mode if they need a hint. Using it is optional.'],
+          [{ text: 'Check an AI answer:', strong: true }, ' every student rules on each claim in an AI interpretation, as supported, not supported, or can’t tell, citing the text.'],
+          [{ text: 'Exit ticket:', strong: true }, ' a new question about the reading, answered with no help. It’s ungraded, and it’s the only part with names attached.'],
+        ],
+      },
+      { type: 'h', text: 'School Mode' },
+      {
+        type: 'p',
+        text: 'School Mode only answers with questions and hints, and only knows the readings the teacher adds. When Michael writes “Romeo falls in love too fast,” it asks what he means. Buttons like “I’m stuck,” “What does a word mean?” and “I see it differently” give hints that get more specific each time he asks, then step back once he starts explaining. The full design would use a language model held to those rules. The prototype has no model at all: like ELIZA, the 1960s chatbot, it matches keywords and picks replies from a question bank, so the design can be tested without the cost or unpredictability of a model.',
+      },
+      { type: 'h', text: 'Who sees what' },
+      {
+        type: 'p',
+        text: 'Teachers can read School Mode conversations, grouped by theme and without names. That was the hardest call in the project. Some students would welcome a place to admit what they don’t understand, and others would hold back if they thought it would change how their teacher sees them. So the chat tells students exactly what the teacher will see, and the dashboard reminds teachers that students who rarely use School Mode won’t show up there and that question counts don’t measure effort.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/teach4real-dashboard.jpg',
+        alt: 'The teacher’s class dashboard: notes explaining that names are never shown and that question counts aren’t a measure of effort, above themes like “What words mean,” “Getting started,” and “The feud,” each with a number of conversations.',
+        caption: 'The teacher’s view: conversations grouped by theme, with no names.',
+      },
+      { type: 'h', text: 'My role' },
+      {
+        type: 'p',
+        text: 'I built the working prototype and the Teach4Real site, wrote the learning objectives and the lesson flow, and wrote the ethics and equity discussion. My classmate and I split the research, the framing, and the learner analysis.',
+      },
+      { type: 'h', text: 'What we’d test next' },
+      {
+        type: 'p',
+        text: 'Teach4Real hasn’t been tested with students yet. A pilot would look at what students can do once the support is gone: whether their exit tickets use enough text evidence compared with a class that isn’t using it, and whether they can sort supported claims from unsupported ones. We’d also ask whether knowing what the teacher could see changed what students were willing to ask. After that, we’d co-design with students who hold back in class discussions, students who speak more than one language, and students with disabilities.',
+      },
+    ],
+  },
+  {
     slug: 'duolingo-chess-redesign',
     track: 'curriculum',
     title: 'Redesigning Duolingo Chess for strategic understanding',
