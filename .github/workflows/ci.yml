@@ -27,6 +27,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
+      # scripts/browser.test.mjs drives headless Chromium.
+      - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run build
 
@@ -46,6 +48,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      # scripts/browser.test.mjs drives headless Chromium.
+      - run: npx playwright install --with-deps chromium
       - run: node scripts/mutate-changed.mjs "origin/${{ github.base_ref }}"
         env:
           STRYKER_CONCURRENCY: 4
