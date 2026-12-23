@@ -14,8 +14,12 @@ import { winePosts } from '../content/wine'
 import { projectPath, sections, type SectionKey } from '../site'
 
 const latest = <T extends Entry>(entries: T[], count = 2) => newestFirst(entries).slice(0, count)
-// The featured build is the newest project people can open and try: one with a live web link, not just a PDF.
-const featuredProject = latest(projects.filter((project) => project.links?.some((link) => /^https?:\/\//.test(link.href))), 1)[0]
+// The featured build is the newest software project people can open and try: one with a live web link, not just a PDF.
+// Curriculum work can have web links too (a video, a slide deck), but it isn't a build.
+const featuredProject = latest(
+  projects.filter((project) => project.track === 'software' && project.links?.some((link) => /^https?:\/\//.test(link.href))),
+  1,
+)[0]
 
 const inSection = (key: SectionKey) => (entry: Entry) => ({ slug: entry.slug, title: entry.title, path: `${sections[key].path}/${entry.slug}` })
 
