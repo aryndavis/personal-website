@@ -477,8 +477,8 @@ export const projects: Project[] = [
     summary: 'A short documentary for Culture, Media, and Education. I interviewed Leonie Haimson, executive director of Class Size Matters, about why smaller classes matter and what fighting for them in New York City looks like.',
     tags: ['video', 'education policy', 'advocacy'],
     cover: {
-      src: 'images/portfolio/class-size-matters-intro.jpg',
-      alt: 'Aryn, in heart-shaped glasses and a plaid shirt, introduces the video from her living room.',
+      src: 'images/portfolio/class-size-matters-title.jpg',
+      alt: 'The video’s title card: “Fixing Public Education? Let’s Try Smaller!” by Aryn Davis, in white on black.',
     },
     links: [{ label: 'Watch the interview ↗', href: 'https://drive.google.com/file/d/1gGHFP-k4w7913sJ9oZy-UeBa1zcU7b23/view' }],
     body: [
