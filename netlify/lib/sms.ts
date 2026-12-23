@@ -344,7 +344,13 @@ async function incomingText(params: Record<string, string>, deps: SmsDeps): Prom
 async function respond(params: Record<string, string>, deps: SmsDeps, seen: Partial<Incoming>): Promise<Response> {
   const today = dateIn(deps.timeZone, deps.now())
   // Counted before downloading anything, so the daily limit also caps attachment downloads.
-  if (!(await countUnder(deps.store, `texts/${today}`, MAX_TEXTS_PER_DAY))) return twiml()
+  // Too many texts racing for the counter get silence too: a reply to one it couldn't count would be one the daily
+  // cap never sees, so a burst could run up any number of replies.
+  const underTextLimit = await countUnder(deps.store, `texts/${today}`, MAX_TEXTS_PER_DAY).catch((error: unknown) => {
+    if (error instanceof Busy) return false
+    throw error
+  })
+  if (!underTextLimit) return twiml()
   if (!deps.publishing) return twiml('Posting by text is turned off right now.')
 
   const incoming = await incomingText(params, deps)
@@ -379,9 +385,8 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
     if (guessed && !(await countUnder(deps.store, wrongKey, MAX_WRONG_CODES_PER_DAY))) {
       return twiml(`There have been ${MAX_WRONG_CODES_PER_DAY} wrong codes today, so codes aren’t checked again until tomorrow. Nothing was posted.`)
     }
-    const posted = await lastPosted(deps.store)
     // One decision per version of the preview: of texts arriving together, only one can use it at a time.
-    const outcome = await update(deps.store, PENDING, (value): { write?: unknown; result: YesOutcome } => {
+    const decide = (posted: { id?: string }) => update(deps.store, PENDING, (value): { write?: unknown; result: YesOutcome } => {
       const pending = waiting(value, now)
       if (!pending) return { result: { kind: 'none' } }
       if (posted.id === pending.id) return { write: null, result: { kind: 'already' } }
@@ -399,6 +404,16 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
       // Claimed for this YES: edits and other YES texts are turned away until it's done.
       return { write: { ...pending, posting: now }, result: { kind: 'post', pending } }
     })
+    // If the decision fails (the store is down, or the preview kept changing), the guess was never checked, so its
+    // slot goes back before the error reaches the texter.
+    const decided = (async () => {
+      const posted = await lastPosted(deps.store)
+      return { posted, outcome: await decide(posted) }
+    })().catch(async (error: unknown) => {
+      if (guessed) await giveBack(deps.store, wrongKey)
+      throw error
+    })
+    const { posted, outcome } = await decided
     if (guessed && outcome.kind !== 'wrong' && outcome.kind !== 'discarded') await giveBack(deps.store, wrongKey)
     switch (outcome.kind) {
       case 'none':
@@ -422,9 +437,13 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
     const { pending } = outcome
     const { note } = pending
     const postsKey = `posts/${today}`
-    // Releases this YES's claim so YES can try again, unless a newer preview has replaced this one meanwhile.
+    // Releases this YES's claim so YES can try again. Only its own claim: not a newer preview that replaced this one,
+    // and not a later YES that took over after this one ran past POSTING_STALE_MS.
     const releaseClaim = () =>
-      update(deps.store, PENDING, (value) => ({ write: (value as { id?: string } | null)?.id === pending.id ? { ...(value as object), posting: false } : undefined, result: undefined })).catch(() => {})
+      update(deps.store, PENDING, (value) => {
+        const current = value as { id?: string; posting?: unknown } | null
+        return { write: current?.id === pending.id && current.posting === now ? { ...current, posting: false } : undefined, result: undefined }
+      }).catch(() => {})
     // The day's post slot is taken now, while this YES holds the claim, so two previews confirmed together can't
     // both slip under the limit, and the post is counted even if the cleanup after publishing fails.
     let underLimit: boolean

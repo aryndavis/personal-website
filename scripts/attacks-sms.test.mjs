@@ -592,3 +592,42 @@ test('the owner’s number and the MessageSid must match their whole format, not
     assert.deepEqual({ status, reply }, { status: 200, reply: null })
   }
 })
+
+// ---------- from the second review of the limit fixes ----------
+
+test('a burst too big for the text counter to keep up with gets no more replies than it counted', async () => {
+  const { data, signed, deliver } = setup()
+  const requests = await Promise.all(Array.from({ length: 200 }, () => signed('wine help')))
+  const replies = await quietly(() => Promise.all(requests.map((request) => deliver(request))))
+  const answered = replies.filter((r) => r.reply !== null).length
+  assert.equal(answered, data.get(`texts/${TODAY}`))
+  assert.ok(answered <= 60)
+  assert.equal(replies.filter((r) => /Something went wrong/.test(r.reply ?? '')).length, 0)
+})
+
+test('a guess the store couldn’t check gives its wrong-code slot back', async () => {
+  const store = memoryStore()
+  const { getVersioned } = store
+  store.getVersioned = async (key) => {
+    if (key === 'pending') throw new Error('blob store get failed')
+    return getVersioned(key)
+  }
+  const { send } = setup({ store })
+  store.data.set('pending', pendingWithCode('0427'))
+  store.data.set(`wrong/${TODAY}`, 4)
+  assert.equal((await quietly(() => send('YES 0427'))).reply, 'Something went wrong on my end. Try again in a minute.')
+  assert.equal(store.data.get(`wrong/${TODAY}`), 4)
+})
+
+test('a YES whose publish fails after a later YES took over its stale claim leaves the later claim alone', async () => {
+  const { data, send } = setup({
+    publish: async () => {
+      // Publishing ran past two minutes, and another YES claimed the preview again.
+      data.set('pending', { ...data.get('pending'), posting: NOW + 3 * 60_000 })
+      throw new Error('GitHub is down')
+    },
+  })
+  data.set('pending', pendingWithCode('0427'))
+  await quietly(() => send('YES 0427'))
+  assert.equal(data.get('pending').posting, NOW + 3 * 60_000)
+})
