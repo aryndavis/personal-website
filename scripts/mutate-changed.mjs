@@ -123,18 +123,21 @@ export function planRun(changed, tests, imports, globs) {
 export function changedRanges(diff) {
   const ranges = new Map()
   let file = null
+  // Lines still to come in the current hunk: its body, which can hold text that looks like a header.
+  let body = 0
   for (const line of diff.split('\n')) {
-    const target = line.match(/^\+\+\+ (?:b\/(.*)|\/dev\/null)$/)
-    if (target) {
-      file = target[1] ?? null
+    if (body > 0) {
+      if (!line.startsWith('\\')) body-- // "\ No newline at end of file" isn't one of the hunk's lines
       continue
     }
-    const hunk = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/)
-    if (!hunk || file === null) continue
-    const start = Number(hunk[1])
-    const count = hunk[2] === undefined ? 1 : Number(hunk[2])
-    if (count === 0) continue
-    ranges.set(file, [...(ranges.get(file) ?? []), `${file}:${start}-${start + count - 1}`])
+    if (line.startsWith('+++ ')) file = line === '+++ /dev/null' ? null : line.slice('+++ b/'.length)
+    const hunk = line.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/)
+    if (!hunk) continue
+    const removed = hunk[1] === undefined ? 1 : Number(hunk[1])
+    const start = Number(hunk[2])
+    const added = hunk[3] === undefined ? 1 : Number(hunk[3])
+    body = removed + added
+    if (added > 0) ranges.set(file, [...(ranges.get(file) ?? []), `${file}:${start}-${start + added - 1}`])
   }
   return ranges
 }
