@@ -438,3 +438,157 @@ test('a reply never carries characters XML forbids, so Twilio can read it', asyn
   const { xml } = await send(`wine: X, Gamay, 2022\nverdict: ok${String.fromCharCode(0xffff)} fine${String.fromCharCode(0xfffe)}`)
   assert.match(xml, /\n“ok fine”\n/)
 })
+
+// ---------- edges of the limits and the claim ----------
+
+const BEING_POSTED = 'That note is already being posted. You’ll get the link in a moment.'
+
+test('YES while another YES is publishing says so, and posts nothing', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', { ...pendingWithCode('0427'), posting: NOW - 1000 })
+  assert.equal((await send('YES 0427')).reply, BEING_POSTED)
+  // A preview claimed before claims had times (posting: true) counts as being posted too.
+  data.set('pending', { ...pendingWithCode('0427'), posting: true })
+  assert.equal((await send('YES 0427')).reply, BEING_POSTED)
+  assert.equal(published.length, 0)
+})
+
+test('a claim left for two minutes is abandoned, so YES posts; one second short of that, it still holds', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', { ...pendingWithCode('0427'), posting: NOW - 2 * 60_000 + 1 })
+  assert.equal((await send('YES 0427')).reply, BEING_POSTED)
+  data.set('pending', { ...pendingWithCode('0427'), posting: NOW - 2 * 60_000 })
+  assert.match((await send('YES 0427')).reply, /^Posted!/)
+  assert.equal(published.length, 1)
+})
+
+test('a preview is good for exactly an hour', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', { ...pendingWithCode('0427'), at: NOW - 60 * 60_000 })
+  assert.match((await send('YES 0427')).reply, /^Posted!/)
+  data.set('pending', { ...pendingWithCode('0427'), at: NOW - 60 * 60_000 - 1, id: 'p2' })
+  assert.equal((await send('YES 0427')).reply, 'There’s nothing waiting to post (previews expire after an hour). Text a note starting with &quot;wine:&quot;.')
+  assert.equal(published.length, 1)
+})
+
+test('YES on a preview that already posted says so, with its link when there is one', async () => {
+  const { data, published, send } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  data.set('posted', { id: 'p1' })
+  assert.equal((await send('YES 0427')).reply, 'That one’s already posted.')
+  // Older entries hold just the id.
+  data.set('pending', pendingWithCode('0427'))
+  data.set('posted', 'p1')
+  assert.equal((await send('YES 0427')).reply, 'That one’s already posted.')
+  data.set('pending', pendingWithCode('0427'))
+  data.set('posted', { id: 'p1', slug: 'owner-wine-2023' })
+  assert.equal((await send('YES 0427')).reply, 'That one’s already posted: https://genzwithaglass.com/owner-wine-2023')
+  assert.equal(published.length, 0)
+})
+
+test('an edit to a preview that already posted, or is posting, is turned away', async () => {
+  const LOCKED = 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.'
+  const { data, send } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  data.set('posted', 'p1')
+  assert.equal((await send('price: $20')).reply, LOCKED)
+  data.delete('posted')
+  data.set('pending', { ...pendingWithCode('0427'), posting: NOW })
+  assert.equal((await send('price: $20')).reply, LOCKED)
+  assert.equal(data.get('pending').note.price, undefined)
+})
+
+test('the wrong code that discards a preview still counts toward the day’s wrong codes', async () => {
+  const { data, send } = setup()
+  data.set('pending', { ...pendingWithCode('0427'), wrong: 2 })
+  assert.match((await send('YES 1111')).reply, /^That code didn’t match 3 times/)
+  assert.equal(data.get(`wrong/${TODAY}`), 1)
+})
+
+test('a counter that keeps changing is tried eight times before giving up', async () => {
+  const store = memoryStore()
+  const { setIf } = store
+  let tries = 0
+  store.setIf = async (key, value, version) => (key.startsWith('posts/') ? (tries++, false) : setIf(key, value, version))
+  const { send } = setup({ store })
+  store.data.set('pending', pendingWithCode('0427'))
+  await quietly(() => send('YES 0427'))
+  assert.equal(tries, 8)
+})
+
+test('when publishing fails after the preview was cleared, releasing the claim doesn’t bring back an empty preview', async () => {
+  const { data, send } = setup({
+    publish: async () => {
+      data.set('pending', null)
+      throw new Error('GitHub is down')
+    },
+  })
+  data.set('pending', pendingWithCode('0427'))
+  await quietly(() => send('YES 0427'))
+  assert.equal(data.get('pending'), null)
+})
+
+test('when publishing fails after a newer preview replaced this one, the newer one is left exactly as it was', async () => {
+  const newer = { ...pendingWithCode('9999'), id: 'p2' }
+  const { data, send } = setup({
+    publish: async () => {
+      data.set('pending', newer)
+      throw new Error('GitHub is down')
+    },
+  })
+  data.set('pending', pendingWithCode('0427'))
+  await quietly(() => send('YES 0427'))
+  assert.deepEqual(data.get('pending'), newer)
+})
+
+test('trailing punctuation and spaces after a command are ignored', async () => {
+  const { data, send } = setup()
+  data.set('pending', pendingWithCode('0427'))
+  assert.equal((await send('No!! ')).reply, 'Discarded. Nothing was posted.')
+  assert.equal(data.get('pending'), null)
+})
+
+test('a body of exactly the limit is read; one byte over is refused', async () => {
+  const { deps } = setup()
+  const sized = (bytes, headers = {}) => new Request(URL_, { method: 'POST', body: 'x'.repeat(bytes), headers })
+  assert.notEqual((await handleSms(sized(64_000, { 'content-length': '64000' }), deps)).status, 413)
+  const over = await handleSms(sized(64_001), deps)
+  assert.equal(over.status, 413)
+  assert.equal(await over.text(), 'Too large')
+  // Streamed without a length, in pieces: still exactly the limit, still read, and put back together in order.
+  const pieces = ['Body=wine+help&', 'x='.padEnd(63_985, 'y')]
+  const stream = new ReadableStream({ start: (controller) => (pieces.forEach((piece) => controller.enqueue(new TextEncoder().encode(piece))), controller.close()) })
+  assert.notEqual((await handleSms(new Request(URL_, { method: 'POST', body: stream, duplex: 'half' }), deps)).status, 413)
+})
+
+test('a repeated or missing MessageSid is logged with the id it had', async () => {
+  const { signed, deliver } = setup()
+  const warnings = []
+  const saved = console.warn
+  console.warn = (message) => warnings.push(message)
+  try {
+    const request = await signed('wine help')
+    await deliver(request)
+    await deliver(request)
+    const { MessageSid: _dropped, ...rest } = (await signed('wine help')).params
+    await deliver({ params: rest, signature: await twilioSignature(TOKEN, URL_, rest) })
+    assert.deepEqual(warnings, [
+      `sms: ignored, repeated or missing MessageSid {"messageSid":"${request.params.MessageSid}"}`,
+      'sms: ignored, repeated or missing MessageSid {"messageSid":null}',
+    ])
+  } finally {
+    console.warn = saved
+  }
+})
+
+test('the owner’s number and the MessageSid must match their whole format, not just part of it', async () => {
+  for (const allowedFrom of [`1${OWNER}`, `${OWNER}9999999999`]) {
+    const { send } = setup({ allowedFrom })
+    assert.equal((await quietly(() => send('wine help', { from: allowedFrom }))).reply, null)
+  }
+  const { signed, deliver } = setup()
+  for (const sid of [`X${'SM'.padEnd(34, '0')}`, `${'SM'.padEnd(34, '0')}0`]) {
+    const { status, reply } = await quietly(async () => deliver(await signed('wine help', { extra: { MessageSid: sid } })))
+    assert.deepEqual({ status, reply }, { status: 200, reply: null })
+  }
+})
