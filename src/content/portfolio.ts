@@ -166,214 +166,6 @@ export const projects: Project[] = [
   // (framed by ADDIE: analysis, design, development, implementation), my role, and how it went (evaluation).
   // An analysis of someone else's design (like the Duolingo paper) has "The analysis" and "Redesign" instead.
   {
-    slug: 'ai-brainstorming-lesson',
-    track: 'curriculum',
-    title: 'Using AI to brainstorm: a 30-minute lesson',
-    date: '2026-10-04',
-    period: 'Oct 2026',
-    role: 'Instructional design interview take-home',
-    audience: 'Adults in an AI-native course',
-    format: '30-minute live online lesson: slide deck and facilitator plan',
-    summary: 'An instructional design take-home: a 30-minute lesson for an AI-native adult course on using AI as a brainstorming partner that points out your blind spots.',
-    tags: ['AI literacy', 'lesson design', 'adult learners'],
-    cover: {
-      src: 'images/portfolio/ai-brainstorming-slide-01.jpg',
-      alt: 'Title slide, “Using AI to Brainstorm!”, with a hand-drawn mind map, people brainstorming around a table, and a rubber ducking comic.',
-    },
-    links: [
-      { label: 'Slide deck (PDF) ↗', href: '/files/ai-brainstorming-deck.pdf' },
-      { label: 'Facilitator plan (PDF) ↗', href: '/files/ai-brainstorming-facilitator-plan.pdf' },
-      { label: 'Revised slide deck (PDF) ↗', href: '/files/ai-brainstorming-deck-revised.pdf' },
-    ],
-    body: [
-      { type: 'h', text: 'Who it was for' },
-      {
-        type: 'p',
-        text: 'This was a take-home task for an instructional design interview: designing a lesson for an AI-native course for adults. I was given a sample brief (a project to redesign a client’s web page) and a survey of the cohort’s experience and comfort with AI, and asked to design a 30-minute lesson on one AI skill that would help them solve it. The lesson would come early in the program and be taught live online, so the cohort would still be getting to know each other.',
-      },
-      {
-        type: 'p',
-        text: 'From the survey, it didn’t look like many people had used AI to push their own thinking, rather than as a fancy search engine. Since the lesson came early, I wanted a skill that shows how to take critical thinking we already do in our lives, like brainstorming with other people, and bring it to AI. The market research part of the brief also seemed like it would be the hardest part of the project, and that’s exactly where this skill helps.',
-      },
-      { type: 'h', text: 'Goals' },
-      { type: 'p', text: 'I wanted learners to be able to:' },
-      {
-        type: 'list',
-        items: [
-          'Name what makes a brainstorming session productive, and what you miss when you brainstorm alone',
-          'Use the Six Thinking Hats to notice the perspectives they’re leaving out',
-          'Prompt AI to be a curious observer that only asks questions, a critic, or another “hat”',
-          'Give AI enough background to get useful ideas back, and keep iterating: prompt, review, tweak, repeat',
-          'Steer clear of leading questions, unverified output, and outsourcing their own thinking',
-        ],
-      },
-      { type: 'h', text: 'The framework: Merrill’s First Principles' },
-      { type: 'p', text: 'I built the lesson and the lesson plan around Merrill’s First Principles of Instruction:' },
-      {
-        type: 'list',
-        items: [
-          'Problem-centered: everything centers on solving a real problem, first a remote company deciding whether to go hybrid, then a new problem of each learner’s choice.',
-          'Activation: learners start with what they already know, like what makes a good brainstorming session and what they’d ask about the problem, before anyone opens an AI tool.',
-          'Demonstration: every tip comes with a live prompt example, so learners see a technique in action before they try it.',
-          'Application: learners apply the brainstorming techniques to the shared problem in breakout rooms, then use the AI techniques themselves on a new problem in the independent activity.',
-          'Integration: the wrap-up has learners reflect on how they’ll use AI in their own planning and brainstorming going forward.',
-        ],
-      },
-      { type: 'h', text: 'Design decisions' },
-      {
-        type: 'list',
-        items: [
-          'Analysis: I started from the survey and the brief, and asked where learners would struggle most. I also considered fact-checking AI and summarizing sources, but brainstorming felt more foundational. It makes those other skills stronger, so it made sense to teach it early.',
-          'Design: the lesson moves from people to AI. Learners tackle a shared problem (a remote company deciding whether to go hybrid) on their own, then in breakout rooms of 3 to 5 with no AI, so they feel what other perspectives add. Then we bring the same moves to AI: AI as another hat, a curious observer, or a critic. It wraps up with independent practice and a quick reflection.',
-          'Development: I made a 14-slide deck and a minute-by-minute facilitator plan. I went with a deck instead of an interactive app because, in my experience, getting everyone onto a new link can eat 2 to 8 minutes, and that’s a lot of a 30-minute lesson. I tried every example prompt in the deck with AI myself, and used AI to check that the skill wasn’t too narrow or too broad.',
-          'Implementation: breakout rooms get set up before class so groups can start right away, and a TA collects answers in a shared doc so everyone can see each other’s ideas. The plan also covers what to cut if class runs behind: take answers in chat, and keep the live prompt examples.',
-        ],
-      },
-      { type: 'h', text: 'Lesson flow' },
-      {
-        type: 'p',
-        text: 'The lesson runs 30 minutes and moves from people to AI. It opens with what makes a good brainstorm and the idea of rubber ducking (3 minutes). Learners then think on their own about a shared problem: a remote-only company deciding whether to stay remote, go hybrid or require office time (4 minutes). After a quick look at brainstorming techniques like the Six Thinking Hats (2 minutes), they take the same problem into breakout rooms with no AI (7 minutes).',
-      },
-      {
-        type: 'p',
-        text: 'The longest part brings those same moves to AI, with live prompt examples of AI as another hat, a curious observer and a critic, plus how to iterate and what to avoid (8 minutes). Learners then practice on a new problem of their choice (4 minutes), and the lesson wraps up with one technique they’ll keep and one they won’t (2 minutes).',
-      },
-      { type: 'h', text: 'Revising the lesson' },
-      { type: 'p', text: 'I got feedback on the deck, and revised it. The feedback was to:' },
-      {
-        type: 'list',
-        items: [
-          'Add more images to each slide, including screenshots of the prompt examples, to show how responses change with better-worded prompts. They’re meant to be a live demo, but in the deck they also help break up the page.',
-          'Add learning objectives and an agenda before the content starts, with objectives written so it’s easy to assess whether learners really learned from the lesson',
-          'Make the final question an exit ticket instead of an open question',
-        ],
-      },
-      { type: 'p', text: 'Here’s what I changed:' },
-      {
-        type: 'list',
-        items: [
-          'A new slide before the content with three objectives, each something a learner does and can show, and the agenda with the time for each part.',
-          'Prompt and response examples from Claude on the AI slides, including the same request with and without background, so learners can see the difference before they try it.',
-          'An exit ticket with one question for each objective, plus the reflection question I already had.',
-          'Less text, and an icon or image on every slide, with each one cut down to its main point.',
-        ],
-      },
-      {
-        type: 'image',
-        src: 'images/portfolio/ai-brainstorming-revised-02.jpg',
-        alt: 'Revised slide “Today’s plan”: three objectives (identify a missing perspective, write a prompt that gives AI a role and background, revise a prompt based on the response) and a 30-minute agenda.',
-        caption: 'New: the objectives and agenda come before the content.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-03.jpg',
-          alt: 'Slide “Think and Share”: a remote-only company must choose between staying remote, going hybrid, or requiring office time, then announce it and handle exceptions. Learners list their questions, first steps, and the data they’d want.',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-04.jpg',
-          alt: 'Revised slide “Think and Share”: the same problem in a shorter quote, the three questions for learners on their own, and icons of a home, an arrow and an office building.',
-        },
-        caption: 'The shared problem learners brainstorm alone, then in groups, then with AI.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-04.jpg',
-          alt: 'Slide “Six Thinking Hats”: process, creativity, facts, benefits, feelings and cautions, asking which hat learners usually wear and which others would have helped.',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-05.jpg',
-          alt: 'Revised slide “Six Thinking Hats”: the same hats chart, with the question beside it.',
-        },
-        caption: 'The Six Thinking Hats, which learners use to spot the perspectives they’re leaving out.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-08.jpg',
-          alt: 'Slide “AI as a curious observer”: don’t outsource your thinking. Example prompt: “Don’t give me any answers. Ask me questions that help me navigate the problem myself.”',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-09.jpg',
-          alt: 'Revised slide “AI as a curious observer”: two short lines, and a card with the prompt about the remote company and Claude answering with four questions.',
-        },
-        caption: 'The curious observer slide now shows Claude asking questions instead of giving answers.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-09.jpg',
-          alt: 'Original slide “Go into the brainstorm with your own ideas”: a paragraph about background research and two example prompts as text.',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-10.jpg',
-          alt: 'Revised slide: one line of text, and two cards showing Claude’s responses to a vague school project prompt and to a detailed one about light color and plant growth.',
-        },
-        caption: 'The background slide now shows the difference instead of describing it.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-10.jpg',
-          alt: 'Slide “Iterate!”: prompt, review, tweak, repeat. Example prompts: “Those project ideas are pretty similar. Give me 5 that are completely different from each other” and “Combine ideas 3 and 7 into something new.”',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-11.jpg',
-          alt: 'Revised slide “Iterate!”: one line of text, a Prompt, Review, Tweak, Repeat cycle icon, and a card with Claude giving five very different project ideas.',
-        },
-        caption: 'Iterating, with a real follow-up prompt and the more varied ideas it got back.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-11.jpg',
-          alt: 'Slide “AI as a critic”. Example prompt: “Here’s my idea: [idea]. Give me the three strongest reasons it might fail, then tell me what I’d need to be true for it to work.”',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-12.jpg',
-          alt: 'Revised slide “AI as a critic”: one line of text, and a card with a hybrid-work idea and Claude giving three reasons it might fail and what would need to be true.',
-        },
-        caption: 'The critic slide, with Claude’s critique of a hybrid plan.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-12.jpg',
-          alt: 'Original slide “What to avoid”: three points, each with a long explanation.',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-13.jpg',
-          alt: 'Revised slide “What to avoid”: the same three points with an icon and one short line each.',
-        },
-        caption: 'What to avoid, cut down to one line per point.',
-      },
-      {
-        type: 'compare',
-        before: {
-          src: 'images/portfolio/ai-brainstorming-slide-14.jpg',
-          alt: 'Original closing slide: two open questions about how learners will use AI going forward.',
-        },
-        after: {
-          src: 'images/portfolio/ai-brainstorming-revised-15.jpg',
-          alt: 'Revised closing slide, “Exit ticket”: four questions, one for each objective plus a reflection question.',
-        },
-        caption: 'The closing questions became an exit ticket, with one question per objective.',
-      },
-      { type: 'h', text: 'My role' },
-      { type: 'p', text: 'I designed the whole lesson myself: the skill, the activities, the deck, the example prompts, and a facilitator plan written so someone else could teach it.' },
-      { type: 'h', text: 'How it went' },
-      {
-        type: 'list',
-        items: [
-          'Checks are built into the lesson: each breakout group turns in its plan, and the wrap-up collects one technique every learner will use and one they won’t, shared as a group list after class.',
-          'With more time, I’d add a Mentimeter activity where learners answer in writing and see the answers grouped into themes live. That would help quieter learners early in a cohort and bring in more perspectives.',
-          'I kept the original slides wordy so a facilitator could teach from them without separate notes, but a wall of text can lose people, so I cut them down in the revision.',
-        ],
-      },
-    ],
-  },
-  {
     slug: 'teach4real',
     track: 'curriculum',
     title: 'Teach4Real: developing students’ judgment when using AI',
@@ -589,6 +381,214 @@ export const projects: Project[] = [
         src: 'images/portfolio/class-size-matters-map.jpg',
         alt: 'A map of New York City schools color-coded by how full their buildings are, from green (under half full) to red (more than 125 percent), with many orange and red dots across Brooklyn, Queens, and Staten Island.',
         caption: 'B-roll from the interview: school building use across the city, from under half full (green) to over 125 percent (red).',
+      },
+    ],
+  },
+  {
+    slug: 'ai-brainstorming-lesson',
+    track: 'curriculum',
+    title: 'Using AI to brainstorm: a 30-minute lesson',
+    date: '2026-10-04',
+    period: 'Oct 2026',
+    role: 'Instructional design interview take-home',
+    audience: 'Adults in an AI-native course',
+    format: '30-minute live online lesson: slide deck and facilitator plan',
+    summary: 'An instructional design take-home: a 30-minute lesson for an AI-native adult course on using AI as a brainstorming partner that points out your blind spots.',
+    tags: ['AI literacy', 'lesson design', 'adult learners'],
+    cover: {
+      src: 'images/portfolio/ai-brainstorming-slide-01.jpg',
+      alt: 'Title slide, “Using AI to Brainstorm!”, with a hand-drawn mind map, people brainstorming around a table, and a rubber ducking comic.',
+    },
+    links: [
+      { label: 'Slide deck (PDF) ↗', href: '/files/ai-brainstorming-deck.pdf' },
+      { label: 'Facilitator plan (PDF) ↗', href: '/files/ai-brainstorming-facilitator-plan.pdf' },
+      { label: 'Revised slide deck (PDF) ↗', href: '/files/ai-brainstorming-deck-revised.pdf' },
+    ],
+    body: [
+      { type: 'h', text: 'Who it was for' },
+      {
+        type: 'p',
+        text: 'This was a take-home task for an instructional design interview: designing a lesson for an AI-native course for adults. I was given a sample brief (a project to redesign a client’s web page) and a survey of the cohort’s experience and comfort with AI, and asked to design a 30-minute lesson on one AI skill that would help them solve it. The lesson would come early in the program and be taught live online, so the cohort would still be getting to know each other.',
+      },
+      {
+        type: 'p',
+        text: 'From the survey, it didn’t look like many people had used AI to push their own thinking, rather than as a fancy search engine. Since the lesson came early, I wanted a skill that shows how to take critical thinking we already do in our lives, like brainstorming with other people, and bring it to AI. The market research part of the brief also seemed like it would be the hardest part of the project, and that’s exactly where this skill helps.',
+      },
+      { type: 'h', text: 'Goals' },
+      { type: 'p', text: 'I wanted learners to be able to:' },
+      {
+        type: 'list',
+        items: [
+          'Name what makes a brainstorming session productive, and what you miss when you brainstorm alone',
+          'Use the Six Thinking Hats to notice the perspectives they’re leaving out',
+          'Prompt AI to be a curious observer that only asks questions, a critic, or another “hat”',
+          'Give AI enough background to get useful ideas back, and keep iterating: prompt, review, tweak, repeat',
+          'Steer clear of leading questions, unverified output, and outsourcing their own thinking',
+        ],
+      },
+      { type: 'h', text: 'The framework: Merrill’s First Principles' },
+      { type: 'p', text: 'I built the lesson and the lesson plan around Merrill’s First Principles of Instruction:' },
+      {
+        type: 'list',
+        items: [
+          'Problem-centered: everything centers on solving a real problem, first a remote company deciding whether to go hybrid, then a new problem of each learner’s choice.',
+          'Activation: learners start with what they already know, like what makes a good brainstorming session and what they’d ask about the problem, before anyone opens an AI tool.',
+          'Demonstration: every tip comes with a live prompt example, so learners see a technique in action before they try it.',
+          'Application: learners apply the brainstorming techniques to the shared problem in breakout rooms, then use the AI techniques themselves on a new problem in the independent activity.',
+          'Integration: the wrap-up has learners reflect on how they’ll use AI in their own planning and brainstorming going forward.',
+        ],
+      },
+      { type: 'h', text: 'Design decisions' },
+      {
+        type: 'list',
+        items: [
+          'Analysis: I started from the survey and the brief, and asked where learners would struggle most. I also considered fact-checking AI and summarizing sources, but brainstorming felt more foundational. It makes those other skills stronger, so it made sense to teach it early.',
+          'Design: the lesson moves from people to AI. Learners tackle a shared problem (a remote company deciding whether to go hybrid) on their own, then in breakout rooms of 3 to 5 with no AI, so they feel what other perspectives add. Then we bring the same moves to AI: AI as another hat, a curious observer, or a critic. It wraps up with independent practice and a quick reflection.',
+          'Development: I made a 14-slide deck and a minute-by-minute facilitator plan. I went with a deck instead of an interactive app because, in my experience, getting everyone onto a new link can eat 2 to 8 minutes, and that’s a lot of a 30-minute lesson. I tried every example prompt in the deck with AI myself, and used AI to check that the skill wasn’t too narrow or too broad.',
+          'Implementation: breakout rooms get set up before class so groups can start right away, and a TA collects answers in a shared doc so everyone can see each other’s ideas. The plan also covers what to cut if class runs behind: take answers in chat, and keep the live prompt examples.',
+        ],
+      },
+      { type: 'h', text: 'Lesson flow' },
+      {
+        type: 'p',
+        text: 'The lesson runs 30 minutes and moves from people to AI. It opens with what makes a good brainstorm and the idea of rubber ducking (3 minutes). Learners then think on their own about a shared problem: a remote-only company deciding whether to stay remote, go hybrid or require office time (4 minutes). After a quick look at brainstorming techniques like the Six Thinking Hats (2 minutes), they take the same problem into breakout rooms with no AI (7 minutes).',
+      },
+      {
+        type: 'p',
+        text: 'The longest part brings those same moves to AI, with live prompt examples of AI as another hat, a curious observer and a critic, plus how to iterate and what to avoid (8 minutes). Learners then practice on a new problem of their choice (4 minutes), and the lesson wraps up with one technique they’ll keep and one they won’t (2 minutes).',
+      },
+      { type: 'h', text: 'Revising the lesson' },
+      { type: 'p', text: 'I got feedback on the deck, and revised it. The feedback was to:' },
+      {
+        type: 'list',
+        items: [
+          'Add more images to each slide, including screenshots of the prompt examples, to show how responses change with better-worded prompts. They’re meant to be a live demo, but in the deck they also help break up the page.',
+          'Add learning objectives and an agenda before the content starts, with objectives written so it’s easy to assess whether learners really learned from the lesson',
+          'Make the final question an exit ticket instead of an open question',
+        ],
+      },
+      { type: 'p', text: 'Here’s what I changed:' },
+      {
+        type: 'list',
+        items: [
+          'A new slide before the content with three objectives, each something a learner does and can show, and the agenda with the time for each part.',
+          'Prompt and response examples from Claude on the AI slides, including the same request with and without background, so learners can see the difference before they try it.',
+          'An exit ticket with one question for each objective, plus the reflection question I already had.',
+          'Less text, and an icon or image on every slide, with each one cut down to its main point.',
+        ],
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/ai-brainstorming-revised-02.jpg',
+        alt: 'Revised slide “Today’s plan”: three objectives (identify a missing perspective, write a prompt that gives AI a role and background, revise a prompt based on the response) and a 30-minute agenda.',
+        caption: 'New: the objectives and agenda come before the content.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-03.jpg',
+          alt: 'Slide “Think and Share”: a remote-only company must choose between staying remote, going hybrid, or requiring office time, then announce it and handle exceptions. Learners list their questions, first steps, and the data they’d want.',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-04.jpg',
+          alt: 'Revised slide “Think and Share”: the same problem in a shorter quote, the three questions for learners on their own, and icons of a home, an arrow and an office building.',
+        },
+        caption: 'The shared problem learners brainstorm alone, then in groups, then with AI.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-04.jpg',
+          alt: 'Slide “Six Thinking Hats”: process, creativity, facts, benefits, feelings and cautions, asking which hat learners usually wear and which others would have helped.',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-05.jpg',
+          alt: 'Revised slide “Six Thinking Hats”: the same hats chart, with the question beside it.',
+        },
+        caption: 'The Six Thinking Hats, which learners use to spot the perspectives they’re leaving out.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-08.jpg',
+          alt: 'Slide “AI as a curious observer”: don’t outsource your thinking. Example prompt: “Don’t give me any answers. Ask me questions that help me navigate the problem myself.”',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-09.jpg',
+          alt: 'Revised slide “AI as a curious observer”: two short lines, and a card with the prompt about the remote company and Claude answering with four questions.',
+        },
+        caption: 'The curious observer slide now shows Claude asking questions instead of giving answers.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-09.jpg',
+          alt: 'Original slide “Go into the brainstorm with your own ideas”: a paragraph about background research and two example prompts as text.',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-10.jpg',
+          alt: 'Revised slide: one line of text, and two cards showing Claude’s responses to a vague school project prompt and to a detailed one about light color and plant growth.',
+        },
+        caption: 'The background slide now shows the difference instead of describing it.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-10.jpg',
+          alt: 'Slide “Iterate!”: prompt, review, tweak, repeat. Example prompts: “Those project ideas are pretty similar. Give me 5 that are completely different from each other” and “Combine ideas 3 and 7 into something new.”',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-11.jpg',
+          alt: 'Revised slide “Iterate!”: one line of text, a Prompt, Review, Tweak, Repeat cycle icon, and a card with Claude giving five very different project ideas.',
+        },
+        caption: 'Iterating, with a real follow-up prompt and the more varied ideas it got back.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-11.jpg',
+          alt: 'Slide “AI as a critic”. Example prompt: “Here’s my idea: [idea]. Give me the three strongest reasons it might fail, then tell me what I’d need to be true for it to work.”',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-12.jpg',
+          alt: 'Revised slide “AI as a critic”: one line of text, and a card with a hybrid-work idea and Claude giving three reasons it might fail and what would need to be true.',
+        },
+        caption: 'The critic slide, with Claude’s critique of a hybrid plan.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-12.jpg',
+          alt: 'Original slide “What to avoid”: three points, each with a long explanation.',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-13.jpg',
+          alt: 'Revised slide “What to avoid”: the same three points with an icon and one short line each.',
+        },
+        caption: 'What to avoid, cut down to one line per point.',
+      },
+      {
+        type: 'compare',
+        before: {
+          src: 'images/portfolio/ai-brainstorming-slide-14.jpg',
+          alt: 'Original closing slide: two open questions about how learners will use AI going forward.',
+        },
+        after: {
+          src: 'images/portfolio/ai-brainstorming-revised-15.jpg',
+          alt: 'Revised closing slide, “Exit ticket”: four questions, one for each objective plus a reflection question.',
+        },
+        caption: 'The closing questions became an exit ticket, with one question per objective.',
+      },
+      { type: 'h', text: 'My role' },
+      { type: 'p', text: 'I designed the whole lesson myself: the skill, the activities, the deck, the example prompts, and a facilitator plan written so someone else could teach it.' },
+      { type: 'h', text: 'How it went' },
+      {
+        type: 'list',
+        items: [
+          'Checks are built into the lesson: each breakout group turns in its plan, and the wrap-up collects one technique every learner will use and one they won’t, shared as a group list after class.',
+          'With more time, I’d add a Mentimeter activity where learners answer in writing and see the answers grouped into themes live. That would help quieter learners early in a cohort and bring in more perspectives.',
+          'I kept the original slides wordy so a facilitator could teach from them without separate notes, but a wall of text can lose people, so I cut them down in the revision.',
+        ],
       },
     ],
   },
