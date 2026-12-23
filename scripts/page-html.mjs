@@ -44,7 +44,7 @@ const STRUCTURED_DATA = /<script type="application\/ld\+json">([\s\S]*?)<\/scrip
 // ---------- A post's writing as plain HTML ----------
 
 // Web links as they are, pages on this site (/portfolio/...) as full addresses, anything else as '#'.
-const safeHref = (href) => (/^https?:\/\//i.test(href) ? href : /^\/(?!\/)/.test(href) ? `${ORIGIN}${href}` : '#')
+const safeHref = (href) => (/^https?:\/\//i.test(href) ? href : /^\/(?![/\\\s])/.test(href) ? `${ORIGIN}${href}` : '#')
 const imageUrl = (src) => `${ORIGIN}/${String(src).replace(/^\//, '')}`
 
 /** Paragraph text: plain, a link, italic or code (see Inline in src/content/types.ts). */

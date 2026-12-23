@@ -13,6 +13,6 @@ test('pages on this site become full addresses', () => {
 })
 
 test('other links are dropped to #', () => {
-  for (const href of ['javascript:alert(1)', '//evil.example', 'mailto:a@b.c', 'files/x.pdf'])
+  for (const href of ['javascript:alert(1)', '//evil.example', '/\\evil.example', '/\t/evil.example', 'mailto:a@b.c', 'files/x.pdf'])
     assert.equal(linkTo(href), '<p><a href="#">here</a></p>', href)
 })
