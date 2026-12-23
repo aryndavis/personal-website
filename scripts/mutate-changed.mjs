@@ -122,7 +122,7 @@ export function planRun(changed, tests, imports, globs) {
  */
 export function changedRanges(diff) {
   const ranges = new Map()
-  let file = null
+  let file = ''
   // Lines still to come in the current hunk: its body, which can hold text that looks like a header.
   let body = 0
   for (const line of diff.split('\n')) {
@@ -130,7 +130,8 @@ export function changedRanges(diff) {
       if (!line.startsWith('\\')) body-- // "\ No newline at end of file" isn't one of the hunk's lines
       continue
     }
-    if (line.startsWith('+++ ')) file = line === '+++ /dev/null' ? null : line.slice('+++ b/'.length)
+    // A deleted file's "+++ /dev/null" is followed only by hunks that add nothing, so its name is never used.
+    if (line.startsWith('+++ ')) file = line.slice('+++ b/'.length)
     const hunk = line.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/)
     if (!hunk) continue
     const removed = hunk[1] === undefined ? 1 : Number(hunk[1])
