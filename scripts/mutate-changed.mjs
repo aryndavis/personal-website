@@ -122,7 +122,7 @@ export function planRun(changed, tests, imports, globs) {
  */
 export function changedRanges(diff) {
   const ranges = new Map()
-  let file = ''
+  let file
   // Lines still to come in the current hunk: its body, which can hold text that looks like a header.
   let body = 0
   for (const line of diff.split('\n')) {

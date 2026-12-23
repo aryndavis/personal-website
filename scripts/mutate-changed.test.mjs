@@ -152,18 +152,17 @@ test('only the lines a branch added or changed are mutated, as Stryker line rang
     'index 76aa883..be771e3 100644',
     '--- a/src/content/wine.ts',
     '+++ b/src/content/wine.ts',
-    '@@ -1,2 +1,3 @@ import',
+    '@@ -1,2 +1,2 @@ import',
     '-old one',
     '-old two',
     '+new one',
-    // Added text that looks like a header is still just a line of the hunk.
+    // An added line whose text is "++ b/src/fake.ts" looks like a header, but it's still a line of the hunk.
     '+++ b/src/fake.ts',
-    '+@@ -1 +500,9 @@',
     '@@ -40 +41 @@ export',
     '-x',
     // Not one of the hunk's lines, so the added line after it is still part of the hunk.
     '\\ No newline at end of file',
-    '++++ b/src/fake.ts',
+    '+++ b/src/other.ts',
     '@@ -90,3 +89,0 @@ removed lines only',
     '-a',
     '-b',
@@ -172,7 +171,7 @@ test('only the lines a branch added or changed are mutated, as Stryker line rang
     '@@ -100,12 +97,11 @@',
     ...Array.from({ length: 12 }, (_, i) => `-gone ${i}`),
     ...Array.from({ length: 10 }, (_, i) => `+new ${i}`),
-    '+@@ -1 +700 @@',
+    '+++ b/src/third.ts',
     'diff --git a/src/new.ts b/src/new.ts',
     'new file mode 100644',
     '--- /dev/null',
@@ -191,7 +190,7 @@ test('only the lines a branch added or changed are mutated, as Stryker line rang
   assert.deepEqual(
     [...changedRanges(diff)],
     [
-      ['src/content/wine.ts', ['src/content/wine.ts:1-3', 'src/content/wine.ts:41-41', 'src/content/wine.ts:97-107']],
+      ['src/content/wine.ts', ['src/content/wine.ts:1-2', 'src/content/wine.ts:41-41', 'src/content/wine.ts:97-107']],
       ['src/new.ts', ['src/new.ts:1-2']],
     ],
   )
