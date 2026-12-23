@@ -154,11 +154,11 @@ test('a post that doesn’t exist says so inside its section', async ({ page, pr
 })
 
 test('old project addresses forward to where the project lives now', async ({ page }) => {
-  const response = await page.goto('/portfolio/shopaholic')
-  expect(response?.request().redirectedFrom()?.url()).toBe(`${SITE}/portfolio/shopaholic`)
-  await expect(page).toHaveURL(`${SITE}/portfolio/software/shopaholic`)
+  const response = await page.goto('/portfolio/teach4real')
+  expect(response?.request().redirectedFrom()?.url()).toBe(`${SITE}/portfolio/teach4real`)
+  await expect(page).toHaveURL(`${SITE}/portfolio/curriculum/teach4real`)
   await appReady(page)
-  await expect(page.locator('dialog.popup[open]').getByRole('heading', { name: 'Shopaholic' })).toBeVisible()
+  await expect(page.locator('dialog.popup[open]').getByRole('heading', { name: /^Teach4Real/ })).toBeVisible()
 })
 
 test('old #/ links open their page, with its own title and link preview', async ({ page }) => {
