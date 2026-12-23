@@ -17,8 +17,9 @@ export const school = {
   ],
   // Example: { title: 'Learning experience design brief', course: 'Instructional Design of Education Technology', href: 'https://…' },
   assignments: [
-    { title: 'Fixing public education: an interview with Class Size Matters', course: 'Culture, Media, and Education', project: 'class-size-matters-interview' },
+    { title: 'Teach4Real: developing students’ judgment when using AI', course: 'Ethics, Equity, and Social Justice in Educational Technologies', project: 'teach4real' },
     { title: 'Redesigning Duolingo Chess for strategic understanding', course: 'Instructional Design of Education Technology', project: 'duolingo-chess-redesign' },
+    { title: 'Fixing public education: an interview with Class Size Matters', course: 'Culture, Media, and Education', project: 'class-size-matters-interview' },
     { title: 'A critical analysis of Duolingo Chess', course: 'Instructional Design of Education Technology', project: 'duolingo-chess-analysis' },
   ] as Assignment[],
 }
