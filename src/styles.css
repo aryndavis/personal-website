@@ -939,6 +939,26 @@ button.pixel-button:active {
   font: 1.15rem/1.05 var(--terminal);
 }
 
+.facts-box {
+  container-type: inline-size;
+}
+
+/* A narrow box (a portfolio card) can't fit three columns of words like "presentation", so each fact becomes a row:
+   the label on the left, its value beside it. */
+@container (max-width: 460px) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .facts > div {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
 .rating {
   display: flex;
   gap: 3px;
