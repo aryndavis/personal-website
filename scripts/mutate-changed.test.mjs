@@ -1,7 +1,7 @@
 // The CI step that picks which files to mutation-test and which tests to run against them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { importsOf, isMutable, planRun, resolveModule, testsLoading } from './mutate-changed.mjs'
+import { changedRanges, importsOf, isMutable, planRun, resolveModule, testsLoading } from './mutate-changed.mjs'
 
 test('the files Stryker mutates come from its config: server code, site logic, wine logic, and build scripts', () => {
   for (const file of [
@@ -144,4 +144,43 @@ test('in this repo, the routing tests reach routes.ts through Vite and pairings.
   const imports = (file) => importsOf(file)
   assert.deepEqual(testsLoading('src/routes.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
   assert.deepEqual(testsLoading('src/content/pairings.ts', ['scripts/routing.test.mjs'], imports), ['scripts/routing.test.mjs'])
+})
+
+test('only the lines a branch added or changed are mutated, as Stryker line ranges', () => {
+  const diff = [
+    'diff --git a/src/content/wine.ts b/src/content/wine.ts',
+    'index 76aa883..be771e3 100644',
+    '--- a/src/content/wine.ts',
+    '+++ b/src/content/wine.ts',
+    '@@ -1,5 +1,5 @@ import',
+    '-old',
+    '+new',
+    '@@ -40 +40 @@ export',
+    '@@ -90,3 +89,0 @@ removed lines only',
+    'diff --git a/src/new.ts b/src/new.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/new.ts',
+    '@@ -0,0 +1,12 @@',
+    'diff --git a/src/gone.ts b/src/gone.ts',
+    '--- a/src/gone.ts',
+    '+++ /dev/null',
+    '@@ -1,4 +0,0 @@',
+    'diff --git a/src/trimmed.ts b/src/trimmed.ts',
+    '--- a/src/trimmed.ts',
+    '+++ b/src/trimmed.ts',
+    '@@ -3,2 +2,0 @@',
+    '',
+  ].join('\n')
+  assert.deepEqual(
+    [...changedRanges(diff)],
+    [
+      ['src/content/wine.ts', ['src/content/wine.ts:1-5', 'src/content/wine.ts:40-40']],
+      ['src/new.ts', ['src/new.ts:1-12']],
+    ],
+  )
+})
+
+test('an empty diff changes nothing', () => {
+  assert.deepEqual([...changedRanges('')], [])
 })

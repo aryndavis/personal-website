@@ -1,7 +1,9 @@
-// Mutation-tests only the source files a branch changed, running only the test files that load them.
+// Mutation-tests only the lines a branch changed, in the source files Stryker mutates, running only the test files
+// that load them. A one-line change to a long file (like an import in the wine content) is judged on that line, not
+// on the whole file's untested text.
 //
 //   node scripts/mutate-changed.mjs [base]          (base defaults to origin/main)
-//   node scripts/mutate-changed.mjs --files a,b     (those files, whatever changed)
+//   node scripts/mutate-changed.mjs --files a,b     (those whole files, whatever changed)
 //
 // Stryker changes one small piece of a file at a time (flips a comparison, empties a string, drops a branch) and
 // reruns the tests. A change the tests still pass on is a "survivor": a bug the tests would let through. The run fails
@@ -112,17 +114,42 @@ export function planRun(changed, tests, imports, globs) {
   return { sources, tests: [...related].sort(), untested }
 }
 
+/**
+ * The lines each file gained or changed, from \`git diff --unified=0\` output, as Stryker's "file:start-end" ranges.
+ * A hunk that only removes lines adds none, so a file with nothing but removals isn't listed.
+ * @param {string} diff
+ * @returns {Map<string, string[]>}
+ */
+export function changedRanges(diff) {
+  const ranges = new Map()
+  let file = null
+  for (const line of diff.split('\n')) {
+    const target = line.match(/^\+\+\+ (?:b\/(.*)|\/dev\/null)$/)
+    if (target) {
+      file = target[1] ?? null
+      continue
+    }
+    const hunk = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/)
+    if (!hunk || file === null) continue
+    const start = Number(hunk[1])
+    const count = hunk[2] === undefined ? 1 : Number(hunk[2])
+    if (count === 0) continue
+    ranges.set(file, [...(ranges.get(file) ?? []), `${file}:${start}-${start + count - 1}`])
+  }
+  return ranges
+}
+
 // Stryker disable all: the git call and the command-line wiring below run in CI on every pull request, so a mistake in
 // them fails that run outright. Every decision they hand off to is in the functions above, which the tests cover.
 /** @param {string} base */
-function changedFiles(base) {
+function changedLines(base) {
   try {
-    const out = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`], {
+    const out = execFileSync('git', ['diff', '--unified=0', '--no-color', '--no-ext-diff', '--diff-filter=ACMR', `${base}...HEAD`], {
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    return out.split('\n').filter(Boolean)
+    return changedRanges(out)
   } catch (error) {
     const detail = error?.stderr?.toString().trim() ?? ''
     throw new Error(`Couldn’t compare with ${base}. In CI, check out with fetch-depth: 0. ${detail}`.trim(), { cause: error })
@@ -131,7 +158,9 @@ function changedFiles(base) {
 
 function main() {
   const filesFlag = process.argv.indexOf('--files')
-  const changed = filesFlag > -1 ? process.argv[filesFlag + 1].split(',') : changedFiles(process.argv[2] ?? 'origin/main')
+  // Whole files with --files; otherwise just the lines the branch changed.
+  const ranges = filesFlag > -1 ? new Map(process.argv[filesFlag + 1].split(',').map((file) => [file, [file]])) : changedLines(process.argv[2] ?? 'origin/main')
+  const changed = [...ranges.keys()]
   const tests = readdirSync(join(ROOT, 'scripts'))
     .filter((name) => name.endsWith('.test.mjs'))
     .map((name) => `scripts/${name}`)
@@ -148,9 +177,10 @@ function main() {
     process.exit(1)
   }
 
-  console.log(`Mutating ${plan.sources.length} file(s): ${plan.sources.join(', ')}`)
+  const mutate = plan.sources.flatMap((file) => ranges.get(file) ?? [])
+  console.log(`Mutating ${plan.sources.length} file(s): ${mutate.join(', ')}`)
   console.log(`With ${plan.tests.length} test file(s): ${plan.tests.join(', ')}`)
-  const result = spawnSync('npx', ['stryker', 'run', '--mutate', plan.sources.join(',')], {
+  const result = spawnSync('npx', ['stryker', 'run', '--mutate', mutate.join(',')], {
     cwd: ROOT,
     stdio: 'inherit',
     env: { ...process.env, STRYKER_TEST_COMMAND: `node --test ${plan.tests.join(' ')}` },
