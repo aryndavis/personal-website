@@ -374,6 +374,153 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: 'duolingo-chess-redesign',
+    track: 'curriculum',
+    title: 'Redesigning Duolingo Chess for strategic understanding',
+    date: '2026-12-16',
+    period: 'Dec 2026',
+    role: 'Co-author and presentation designer',
+    audience: 'Adults learning chess informally',
+    format: 'Final paper with redesign mockups, and a presentation',
+    summary: 'Adult novices on Duolingo Chess can play the right move without knowing why it works or when to use it. We traced that to five design gaps and built four redesigns to close them. The paper earned an A.',
+    tags: ['instructional design', 'social constructivism', 'redesign'],
+    cover: {
+      src: 'images/portfolio/duolingo-redesign-movetalk.jpg',
+      alt: 'A MoveTalk slide: a phone mockup of a live game where the learner proposes Nd5–c7+, explains that it checks the king and attacks the rook, and the mentor replies with a question, beside five numbered notes on the theory behind each part of the screen.',
+    },
+    links: [
+      { label: 'Read the paper (PDF) ↗', href: '/files/duolingo-chess-redesign.pdf' },
+      { label: 'See the presentation (PDF) ↗', href: '/files/duolingo-chess-redesign-slides.pdf' },
+    ],
+    body: [
+      {
+        type: 'p',
+        text: [
+          'Playing through Duolingo Chess for our ',
+          { text: 'October analysis', href: '/portfolio/curriculum/duolingo-chess-analysis' },
+          ', my classmate and I could finish every exercise and still couldn’t say why a move worked or when we’d use it in a real game. This final paper turns that into a design problem: adult novices learn how to execute a move, but not why it’s good or when to play it.',
+        ],
+      },
+      { type: 'h', text: 'At a glance' },
+      {
+        type: 'list',
+        items: [
+          [{ text: 'The problem:', strong: true }, ' Duolingo teaches how to make a move. Learners also need to know why it works and when to use it, and nothing in the app asks for either.'],
+          [{ text: 'Five gaps behind it:', strong: true }, ' new terms like “control the center” arrive with no introduction, exercises ask for moves but never for reasons, Oscar’s one-line hints can’t answer a follow-up question, every hint disappears in the Games tab, and there’s nobody to talk a game through with.'],
+          [{ text: 'Four redesigns:', strong: true }, ' an opening lesson and a reflective lesson in each unit, an Ask button for Oscar, MoveTalk games with a human mentor, and a Daily Puzzle that asks for a reason and a confidence rating along with the move.'],
+          [{ text: 'My part:', strong: true }, ' the learner analysis, part of the problem analysis, the social constructivism analysis, MoveTalk, Daily Puzzle, and the presentation.'],
+          [{ text: 'Grade:', strong: true }, ' an A.'],
+        ],
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-movetalk.jpg',
+        alt: 'A MoveTalk slide: a phone mockup of a live game where the learner proposes Nd5–c7+, explains that it checks the king and attacks the rook, and the mentor replies with a question, beside five numbered notes on the theory behind each part of the screen.',
+        caption: 'MoveTalk, the learner’s side: explain the move first, then hear back from a mentor.',
+      },
+      {
+        type: 'p',
+        text: 'It was the final project for MSTU 4083, Instructional Design of Educational Technology, at Teachers College, Columbia University. We designed for Jordan, a graduate student who studies on their phone in 10 to 15 minute sessions and wants enough strategy to play friends in person.',
+      },
+      { type: 'h', text: 'The redesigns, and the gaps they close' },
+      {
+        type: 'list',
+        items: [
+          'Curriculum redesign (for the missing introductions and the move-only practice): a pre-training lesson at the start of each unit (what an opening is, before the Italian Game) and a reflective lesson at the end that asks learners to explain a move in their own words.',
+          'Talk to Oscar (for hints that can’t explain themselves): an Ask button in lessons, so a learner stuck on “Bring your bishop into play” can ask why and get an answer with the pieces highlighted on the board.',
+          'MoveTalk (for the Games tab’s missing support and the missing conversation): live games with a human mentor, who sees the learner’s lesson progress and answers a proposed move with a guiding question.',
+          'Daily Puzzle (a bridge from lessons to unsupported games): one position a day, drawn from finished units and recent mistakes, where the learner commits to a move, explains it, and rates their confidence before any feedback.',
+        ],
+      },
+      { type: 'h', text: 'MoveTalk' },
+      {
+        type: 'p',
+        text: 'Duolingo’s Games tab drops all support. Once a learner leaves a lesson, there are no hints, whether they’re playing Oscar, a friend, or a stranger. MoveTalk sits in between. Before playing a move, the learner writes why they want it and can ask their mentor. In the mockup, Jordan proposes Nd5–c7+, and Dana, the mentor, answers: “Nice, you spotted a double attack. Before you play it: is c7 defended?” A support meter fades as the learner improves, and practice games don’t touch their rating.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-mentor.jpg',
+        alt: 'The mentor’s side of MoveTalk: a phone mockup showing the learner’s unit and lesson progress, the move they’re considering with 70% confidence, their reasoning, and suggested coaching questions like “Is c7 defended?” and “What can Black do next?”, beside five numbered notes on the theory behind it.',
+        caption: 'The mentor sees the learner’s progress and confidence, and the app suggests questions so mentors coach instead of handing over answers.',
+      },
+      { type: 'h', text: 'Daily Puzzle' },
+      {
+        type: 'p',
+        text: 'Chess.com’s daily puzzle asks for the right move. Ours asks for the move, a one-line reason, and a confidence rating, then a plan for the next game. It follows Zimmerman’s phases of self-regulated learning: the learner picks what to practice, explains each move, rates it, and writes what they’ll watch for next time. Hints highlight the key squares and give less each time. After a second miss, the answer appears with an explanation, and the tactic comes back in a later puzzle.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/duolingo-redesign-daily-puzzle.jpg',
+        alt: 'A Daily Puzzle slide: a phone mockup titled “Find the fork” where the learner plays Ne4–f6+ with 70% confidence, explains “Check on the king and the knight hits the queen too,” and is asked what they’ll look for in their next game, beside five numbered notes on the theory behind it.',
+      },
+      { type: 'h', text: 'My role' },
+      {
+        type: 'p',
+        text: 'I did the learner analysis that became Jordan, wrote part of the problem analysis and the social constructivism analysis, designed MoveTalk and Daily Puzzle, and made the presentation: an arcade-themed deck with a score counter and pixel hearts that opens on “Let’s play chess, together!” and ends on “Thank you for playing!”',
+      },
+      { type: 'h', text: 'What we’d test next' },
+      {
+        type: 'p',
+        text: 'We named the design’s weak spots ourselves: mentors won’t always be online when someone studies at midnight, a mentor’s skill decides how much a learner gets out of MoveTalk, and learners might click through hints and confidence ratings without thinking. Only testing with real learners would show how much of the design holds up.',
+      },
+    ],
+  },
+  {
+    slug: 'class-size-matters-interview',
+    track: 'curriculum',
+    title: 'Fixing public education: an interview with Class Size Matters',
+    date: '2026-12-04',
+    period: 'Dec 2026',
+    role: 'Interviewer, producer, and editor',
+    audience: 'Parents, teachers, and anyone new to the issue',
+    format: 'Four-minute video interview',
+    summary: 'A short documentary for Culture, Media, and Education. I interviewed Leonie Haimson, executive director of Class Size Matters, about why smaller classes matter and what fighting for them in New York City looks like.',
+    tags: ['video', 'education policy', 'advocacy'],
+    cover: {
+      src: 'images/portfolio/class-size-matters-title.jpg',
+      alt: 'The video’s title card: “Fixing Public Education? Let’s Try Smaller!” by Aryn Davis, in white on black.',
+    },
+    links: [{ label: 'Watch the interview ↗', href: 'https://drive.google.com/file/d/1gGHFP-k4w7913sJ9oZy-UeBa1zcU7b23/view' }],
+    body: [
+      {
+        type: 'p',
+        text: 'The New York Times asked experts to rank 30 ideas for fixing American public schools. Small-group tutoring came first. Smaller class sizes came 21st. When I asked Leonie Haimson about it, she didn’t hesitate: “That makes no sense at all.”',
+      },
+      {
+        type: 'p',
+        text: 'I made this video for MSTU 5002, Culture, Media, and Education, at Teachers College, Columbia University. The assignment was to interview someone at a New York City nonprofit working on a social issue I care about, and show viewers what taking action on it looks like. Reading the Times ranking and reaching out to education nonprofits, I kept coming back to class size: what happens when a teacher can’t manage behavior or reach students at different levels, and when students feel overwhelmed in the room. So I talked to Leonie, the executive director of Class Size Matters.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/class-size-matters-interview.jpg',
+        alt: 'A video call split screen: Leonie Haimson speaking on the left, and Aryn listening on the right.',
+      },
+      { type: 'h', text: 'What she told me' },
+      {
+        type: 'list',
+        items: [
+          [{ text: 'How she started:', strong: true }, ' over 20 years ago, when her daughter was one of 29 kids in a first grade class. She quickly learned two things: New York City had by far the largest classes in the state, and the research linked smaller classes to better results in every way it could be measured.'],
+          [{ text: 'Why it matters:', strong: true }, ' smaller classes make room for real interaction between students and teachers, and for the debate, discussion, and group work she sees as the heart of a good education.'],
+          [{ text: 'What advocacy looks like:', strong: true }, ' mostly data. Class Size Matters analyzes class sizes, overcrowding, and how the Department of Education spends its money, then briefs parent groups, teacher groups, and elected officials. It helped pass the state’s class size law, which requires detailed reporting on how many classes comply.'],
+          [{ text: 'The hard part:', strong: true }, ' it can take ten years to pass a law, and ten more to get the city to follow it.'],
+          [{ text: 'On tutoring:', strong: true }, ' millions of dollars went to small-group tutoring during the pandemic, and the research showed weak gains.'],
+          [{ text: 'What parents can do:', strong: true }, ' ask their principal what the plan is for smaller classes at their school. The group’s newsletter goes out every week or two, and each one has a way to act: an email to send legislators, a Panel for Educational Policy meeting to attend, or a message for the mayor.'],
+        ],
+      },
+      { type: 'h', text: 'Making it' },
+      {
+        type: 'p',
+        text: 'I open on camera with the issue and what my research turned up, then hand off to Leonie. During the interview I cut in what she’s describing: the city’s class size averages, a chart of teachers funded for class size reduction in each district, a map of overcrowded schools, and the Times ranking with class size at number 21. The assignment ruled out generative AI for every part of the project, so all of it is my own research, filming, and editing.',
+      },
+      {
+        type: 'image',
+        src: 'images/portfolio/class-size-matters-map.jpg',
+        alt: 'A map of New York City schools color-coded by how full their buildings are, from green (under half full) to red (more than 125 percent), with many orange and red dots across Brooklyn, Queens, and Staten Island.',
+        caption: 'B-roll from the interview: school building use across the city, from under half full (green) to over 125 percent (red).',
+      },
+    ],
+  },
+  {
     slug: 'duolingo-chess-analysis',
     track: 'curriculum',
     title: 'A critical analysis of Duolingo Chess',
