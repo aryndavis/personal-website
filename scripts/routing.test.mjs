@@ -429,7 +429,7 @@ test('the build serves each wine page at its genzwithaglass.com address, and onl
 
 test('each address loads the page module that draws it', () => {
   for (const [path, module] of [
-    ['/', 'home'], ['/portfolio', 'sections'], ['/portfolio/software/shopaholic', 'sections'], ['/education', 'sections'],
+    ['/', 'home'], ['/portfolio', 'sections'], ['/portfolio/software/aryns-closet', 'sections'], ['/education', 'sections'],
     ['/engineering-notes/text-to-post', 'sections'], ['/wine', 'wine'], ['/wine/selbach-incline-2024', 'wine'], ['/bookshelf/sula', 'bookshelf'],
     ['/nope', 'missing'], ['/wine-ish', 'missing'],
   ]) assert.equal(moduleFor(path), module, path)
