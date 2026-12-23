@@ -171,9 +171,9 @@ export const projects: Project[] = [
     title: 'Teach4Real: developing students’ judgment when using AI',
     date: '2026-12-18',
     period: 'Dec 2026',
-    role: 'Co-designer and prototype developer',
+    role: 'Co-designer, prototype developer, and presentation designer',
     audience: 'Ninth-grade English students and their teachers',
-    format: 'Lesson design, a working prototype, and a final paper',
+    format: 'Lesson design, a working prototype, a final paper, and a presentation',
     summary: 'A ninth-grade English lesson and an AI tool, School Mode, where students write their own idea first, check an AI answer against the text, and finish an exit ticket with no help. I built the working prototype.',
     tags: ['AI literacy', 'lesson design', 'prototype'],
     cover: {
@@ -183,6 +183,7 @@ export const projects: Project[] = [
     links: [
       { label: 'Try the prototype ↗', href: 'https://aryndavis.github.io/teach4real/' },
       { label: 'Read the paper (PDF) ↗', href: '/files/teach4real.pdf' },
+      { label: 'See the presentation (PDF) ↗', href: '/files/teach4real-slides.pdf' },
     ],
     body: [
       {
@@ -228,7 +229,7 @@ export const projects: Project[] = [
       { type: 'h', text: 'My role' },
       {
         type: 'p',
-        text: 'I built the working prototype and the Teach4Real site, wrote the learning objectives and the lesson flow, and wrote the ethics and equity discussion. My classmate and I split the research, the framing, and the learner analysis.',
+        text: 'I built the working prototype and the Teach4Real site, wrote the learning objectives, the lesson flow, and the ethics and equity discussion, and made the presentation. My classmate and I split the research, the framing, and the learner analysis.',
       },
       { type: 'h', text: 'What we’d test next' },
       {
