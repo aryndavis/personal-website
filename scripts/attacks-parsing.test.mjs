@@ -6,7 +6,7 @@ import { appendNote, readNotes } from '../netlify/lib/github.ts'
 import { handleSms } from '../netlify/lib/sms.ts'
 import { twilioSignature } from '../netlify/lib/twilio.ts'
 import { tastingNotes } from '../src/content/tastingNotes.ts'
-import { isEditText, isTextNote, parseTextNote } from '../src/content/textNote.ts'
+import { editTextNote, isEditText, isTextNote, parseTextNote } from '../src/content/textNote.ts'
 import { digestHtml, monthlyDigest } from './digest-markdown.mjs'
 import { wineFeed } from './page-html.mjs'
 import { convert } from './substack-html.mjs'
@@ -205,4 +205,36 @@ test('every GitHub call uses the deadline it is given, so a slow GitHub can’t 
   await readNotes({ token: 't', repo: 'o/r', branch: 'main', signal: deadline })
   assert.equal(signals.length, 1)
   assert.equal(signals[0], deadline)
+})
+
+test('the raw read for a large notes file asks for that file on the configured branch, and a failed one stops the post', async () => {
+  const urls = []
+  globalThis.fetch = async (url, init = {}) => {
+    urls.push(String(url))
+    if (init.headers?.accept === 'application/vnd.github.raw+json') return new Response('nope', { status: 502 })
+    return Response.json({ content: '', encoding: 'none', sha: 'sha-big' })
+  }
+  await assert.rejects(readNotes({ token: 't', repo: 'o/r', branch: 'test branch' }), { message: 'GitHub read failed (502)' })
+  assert.equal(urls.length, 2)
+  assert.equal(urls[1], urls[0])
+  assert.match(urls[1], /\/repos\/o\/r\/contents\/src\/content\/wine\.texts\.json\?ref=test%20branch$/)
+})
+
+test('a stored note needs its name, grape, vintage and date as text, and the vintage whole', () => {
+  const good = { wine: 'X', grape: 'Gamay', vintage: '2022', date: '2026-01-01' }
+  assert.equal(isTextNote(good), true)
+  for (const field of ['wine', 'grape']) assert.equal(isTextNote({ ...good, [field]: 2022 }), false, field)
+  assert.equal(isTextNote({ ...good, vintage: 2022 }), false)
+  assert.equal(isTextNote({ ...good, vintage: 'x2022' }), false)
+  assert.equal(isTextNote({ ...good, date: new Date('2026-01-01T00:00:00Z') }), false)
+})
+
+test('a line of only spaces between fields is skipped, not read as a label', () => {
+  const note = parsed('wine: X, Gamay, 2022\n   \nverdict: bright')
+  assert.equal(note.verdict, 'bright')
+})
+
+test('a "more:" text with nothing on its first line adds just the text, without blank lines around it', () => {
+  const result = editTextNote({ wine: 'X', grape: 'Gamay', vintage: '2022', date: TODAY, thoughts: 'First.' }, 'more:\n\nSecond.\n\n', TODAY)
+  assert.equal(result.ok && result.note.thoughts, 'First.\n\nSecond.')
 })

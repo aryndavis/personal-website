@@ -1,7 +1,7 @@
 // The Netlify function behind the texting webhook: how its store maps onto Netlify Blobs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { blobsStore } from '../netlify/functions/sms.ts'
+import { blobsStore, githubConfig } from '../netlify/functions/sms.ts'
 
 // A stand-in for a Netlify Blobs store that records each call and answers like the real API.
 function fakeBlobs({ found = null, modified = true } = {}) {
@@ -56,4 +56,19 @@ test('a conditional write with an empty version is refused before reaching the s
   const blobs = fakeBlobs()
   await assert.rejects(blobsStore(blobs).setIf('pending', { v: 1 }, ''), /A conditional write to pending needs a version/)
   assert.deepEqual(blobs.calls, [])
+})
+
+test('texted notes are committed to this site’s repo on main, unless GITHUB_REPO names another, with GITHUB_TOKEN', () => {
+  const settings = (values) => (name) => values[name] ?? ''
+  const fallback = githubConfig(settings({ GITHUB_TOKEN: 'tok' }))
+  assert.deepEqual({ ...fallback, signal: undefined }, { token: 'tok', repo: 'aryndavis/personal-website', branch: 'main', signal: undefined })
+  assert.equal(githubConfig(settings({ GITHUB_TOKEN: 'tok', GITHUB_REPO: 'someone/fork' })).repo, 'someone/fork')
+})
+
+test('each text gets its own live GitHub deadline', () => {
+  const first = githubConfig(() => '').signal
+  const second = githubConfig(() => '').signal
+  assert.ok(first instanceof AbortSignal)
+  assert.equal(first.aborted, false)
+  assert.notEqual(first, second)
 })
