@@ -133,7 +133,12 @@ test('on a touch screen, header links are 44px tall and the title-bar buttons’
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
   await page.goto(`${base}/`)
-  for (const box of await page.locator('nav[aria-label="Main"] a').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))) {
+  // Wait for the page to render: measuring before then would find no links and pass without checking anything.
+  await page.locator('nav[aria-label="Main"] a').first().waitFor()
+  await page.locator('button[aria-label="Close mail.exe"]').waitFor()
+  const heights = await page.locator('nav[aria-label="Main"] a').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))
+  assert.ok(heights.length >= 3, `found ${heights.length} nav links`)
+  for (const box of heights) {
     assert.ok(box >= 44, `nav link is ${box}px tall`)
   }
   // Measured and tapped in one step in the page, since the site scrolls smoothly.
