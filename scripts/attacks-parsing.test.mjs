@@ -176,6 +176,13 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
+test('the cutoff is exact: a paragraph 199 elements deep keeps its text, one at 200 loses it', () => {
+  // N divs put the paragraph N + 1 levels down.
+  const nested = (divs) => convert(`${'<div>'.repeat(divs)}<p>hi</p>${'</div>'.repeat(divs)}`, { slug: 's' }, () => {}).blocks
+  assert.deepEqual(nested(198), [{ type: 'p', text: 'hi' }])
+  assert.deepEqual(nested(199), [])
+})
+
 test('posting still works once wine.texts.json is over 1 MB (GitHub then leaves the content out)', async () => {
   const existing = Array.from({ length: 600 }, (_, i) => ({ wine: `Bottle ${i}`, grape: 'Gamay', vintage: '2020', date: '2026-01-01', thoughts: 'x'.repeat(1800) }))
   const raw = `${JSON.stringify(existing, null, 2)}\n`
