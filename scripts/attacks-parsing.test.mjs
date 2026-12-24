@@ -107,6 +107,12 @@ test('control characters on the lines after "notes:" are dropped like on every o
   assert.equal(note.thoughts, 'first line\nsecond [31m line')
 })
 
+test('tabs stay on the lines of notes below the label, and a tab within a field or on the label line becomes a space', () => {
+  const note = parsed('wine: X, Gamay, 2022\nverdict: bright\tand juicy\nnotes: Nose:\tcherry\n\n\tindented')
+  assert.equal(note.verdict, 'bright and juicy')
+  assert.equal(note.thoughts, 'Nose: cherry\n\n\tindented')
+})
+
 test('control characters in a "more:" text are dropped too, and blank lines still make paragraphs', () => {
   const more = parseTextNote(`wine: X, Gamay, 2022\nmore: one\n\ntwo ${char(7)} three`, TODAY)
   assert.equal(more.ok && more.note.thoughts, 'one\n\ntwo  three')

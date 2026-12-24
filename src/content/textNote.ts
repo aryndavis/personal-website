@@ -105,10 +105,11 @@ const fieldFor = (labels: Record<string, Field>, label: string): Field | undefin
 // forbids, so one would break the RSS feed), half an emoji, and invisible formatting that can hide or reverse
 // text (zero-width spaces, word joiners, byte order marks, soft hyphens, and the left-to-right and right-to-left
 // controls). The zero-width joiner stays: emoji like 👩‍🍳 are built with it. Smart quotes and emoji are fine.
-const UNWANTED = /[\u0000-\u0009\u000b-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
-/** Drops unwanted characters, keeping the line's spacing (for the notes, where indents and blank lines stay). */
+const UNWANTED = /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
+/** Drops unwanted characters, keeping the line's spacing, tabs included (for the notes, where indents and blank lines stay). */
 const strip = (text: string) => text.replace(UNWANTED, '')
-const clean = (text: string) => strip(text).trim()
+/** One field's text: a tab between words becomes a space, so "Nose:<tab>cherry" doesn't run together. */
+const clean = (text: string) => strip(text).replace(/\t/g, ' ').trim()
 /** True when nothing visible is left: no letter, number, symbol or punctuation. */
 const isBlank = (text: string) => !/[\p{L}\p{N}\p{S}\p{P}]/u.test(text)
 /** The first `max` characters, never splitting an emoji. */
