@@ -87,13 +87,21 @@ function go(path: string, replace: boolean) {
 }
 
 /** Old links (arynlynn.com/#/wine/x) still work: swap them for the new address before the app draws. */
+let adoptedHashLink = false
+
 export function adoptHashLink() {
   const path = fromHashLink(window.location.hash)
   if (!path) return
   const link = href(path)
   if (isFullAddress(link)) window.location.replace(link)
-  else window.history.replaceState(null, '', link)
+  else {
+    window.history.replaceState(null, '', link)
+    adoptedHashLink = true
+  }
 }
+
+/** Whether an old #/ link moved the address before the app started, so the served page's title is another page's. */
+export const openedFromHashLink = () => adoptedHashLink
 
 /** Swaps the current address for another without adding a history step (an old link that moved). */
 export function redirect(path: string) {

@@ -36,6 +36,34 @@ test('old #/ links map to the new addresses; other #fragments are left alone', (
   for (const hash of ['', '#', '#main', '#top']) assert.equal(fromHashLink(hash), null, hash)
 })
 
+// adoptHashLink() runs once, before the app starts, against the real address bar: each case gets a fresh router
+// module and a stand-in window that records what it was asked to do.
+let freshRouters = 0
+async function adoptOn(hostname, hash) {
+  const calls = []
+  globalThis.window = {
+    location: { hostname, hash, replace: (link) => calls.push(['replace', link]) },
+    history: { replaceState: (...args) => calls.push(['replaceState', ...args]) },
+  }
+  try {
+    const router = await import(`../src/router.ts?adopt=${++freshRouters}`)
+    const before = router.openedFromHashLink()
+    router.adoptHashLink()
+    return { before, after: router.openedFromHashLink(), calls }
+  } finally {
+    delete globalThis.window
+  }
+}
+
+test('an old #/ link to a page on this domain swaps the address in place and is remembered, so the app retitles the page', async () => {
+  assert.deepEqual(await adoptOn('arynlynn.com', '#/bookshelf'), { before: false, after: true, calls: [['replaceState', null, '', '/bookshelf']] })
+})
+
+test('an old #/ link to the other domain loads it there, and anything else is left alone; neither counts as adopted', async () => {
+  assert.deepEqual(await adoptOn('arynlynn.com', '#/wine/some-bottle-2023'), { before: false, after: false, calls: [['replace', 'https://genzwithaglass.com/some-bottle-2023']] })
+  assert.deepEqual(await adoptOn('arynlynn.com', '#main'), { before: false, after: false, calls: [] })
+})
+
 test('on genzwithaglass.com, addresses are the wine section’s pages; elsewhere they’re the app’s paths', () => {
   for (const [address, path] of [['/', '/wine'], ['/smell-vs-taste', '/wine/smell-vs-taste'], ['/smell-vs-taste/', '/wine/smell-vs-taste']]) {
     assert.equal(appPathOn('genzwithaglass.com', address), path, address)
