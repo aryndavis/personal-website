@@ -339,7 +339,7 @@ export const projects: Project[] = [
     role: 'Interviewer, producer, and editor',
     audience: 'Parents, teachers, and anyone new to the issue',
     format: 'Four-minute video interview',
-    summary: 'A short documentary for Culture, Media, and Education. I interviewed Leonie Haimson, executive director of Class Size Matters, about why smaller classes matter and what fighting for them in New York City looks like.',
+    summary: 'A short documentary for Culture, Media, and Education. I interviewed Leonie Haimson, executive director of Class Size Matters, about why smaller classes matter and what fighting for them in New York City looks like. It earned an A+.',
     tags: ['video', 'education policy', 'advocacy'],
     cover: {
       src: 'images/portfolio/class-size-matters-title.jpg',
@@ -375,7 +375,7 @@ export const projects: Project[] = [
       { type: 'h', text: 'Making it' },
       {
         type: 'p',
-        text: 'I open on camera with the issue and what my research turned up, then hand off to Leonie. During the interview I cut in what she’s describing: the city’s class size averages, a chart of teachers funded for class size reduction in each district, a map of overcrowded schools, and the Times ranking with class size at number 21. The assignment ruled out generative AI for every part of the project, so all of it is my own research, filming, and editing.',
+        text: 'I open on camera with the issue and what my research turned up, then hand off to Leonie. During the interview I cut in what she’s describing: the city’s class size averages, a chart of teachers funded for class size reduction in each district, a map of overcrowded schools, and the Times ranking with class size at number 21. The assignment ruled out generative AI for every part of the project, so all of it is my own research, filming, and editing. The video earned an A+.',
       },
       {
         type: 'image',
