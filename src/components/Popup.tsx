@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { href, navigate } from '../router'
+import { href, returnTo } from '../router'
 
 interface PopupProps {
   fileName: string
@@ -12,7 +12,8 @@ interface PopupProps {
   children: ReactNode
 }
 
-// A modal pixel window tied to a URL. Closing it (×, Esc, or clicking outside) navigates to closePath.
+// A modal pixel window tied to a URL. Closing it (×, Esc, or clicking outside) returns to closePath: a step back in
+// history when it was opened from there, so Back afterwards doesn't reopen it.
 export default function Popup({ fileName, closePath, titleId, contentKey, children }: PopupProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -28,7 +29,7 @@ export default function Popup({ fileName, closePath, titleId, contentKey, childr
     document.getElementById(titleId)?.focus()
   }, [contentKey, titleId])
 
-  const close = () => navigate(closePath)
+  const close = () => returnTo(closePath)
 
   return (
     <dialog
@@ -48,7 +49,15 @@ export default function Popup({ fileName, closePath, titleId, contentKey, childr
           <span className="titlebar-name">{fileName}</span>
           <span className="titlebar-stripes" aria-hidden="true" />
           <span className="titlebar-buttons">
-            <a href={href(closePath)} aria-label="Close and go back to the list">
+            <a
+              href={href(closePath)}
+              aria-label="Close and go back to the list"
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                close()
+              }}
+            >
               <span aria-hidden="true">×</span>
             </a>
           </span>

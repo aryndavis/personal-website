@@ -76,7 +76,7 @@ export default function Collection<T extends Entry>({ sectionKey, part, entries,
 
       {missing && (
         <PixelWindow title="error.exe" tone="pink" className="error-window">
-          <p className="error-line">
+          <p className="error-line" role="alert">
             <span className="error-badge" aria-hidden="true">×</span> ERROR! That post could not be found.
           </p>
           <a className="pixel-button" href={href(section.path)}>

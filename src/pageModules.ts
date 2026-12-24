@@ -81,7 +81,8 @@ export function loadPage<K extends PageModule>(key: K, { quiet = false } = {}): 
       delete loading[key]
       if (!quiet) {
         console.error('page failed to load', error)
-        if (!reloadedOnce.get()) {
+        // Offline, a reload would swap the page for the browser's own error page.
+        if (!reloadedOnce.get() && navigator.onLine !== false) {
           reloadedOnce.set(true)
           window.location.reload()
         }
@@ -91,12 +92,30 @@ export function loadPage<K extends PageModule>(key: K, { quiet = false } = {}): 
   )
 }
 
-/** A page module, or undefined while it loads (the component re-renders when it arrives). Null asks for nothing. */
+// Page modules that failed to load. The browser remembers a failed import and won't fetch it again, so the way to
+// retry is reloading the page.
+const failed = new Set<PageModule>()
+
+/** Whether the page module failed to load (so the app can say so instead of showing an empty page). */
+export const pageFailed = (key: PageModule) => failed.has(key)
+
+/** A page module, or undefined while it loads or if it failed (the component re-renders when that changes). Null asks for nothing. */
 export function usePage<K extends PageModule>(key: K | null): Loaded[K] | undefined {
   const [, setVersion] = useState(0)
   const module = key ? loaded[key] : undefined
   useEffect(() => {
-    if (key && !loaded[key]) loadPage(key).then(() => setVersion((n) => n + 1), () => {})
+    if (!key || loaded[key] || failed.has(key)) return
+    let current = true
+    loadPage(key).then(
+      () => current && setVersion((n) => n + 1),
+      () => {
+        failed.add(key)
+        if (current) setVersion((n) => n + 1)
+      },
+    )
+    return () => {
+      current = false
+    }
   }, [key])
   return module
 }

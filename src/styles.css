@@ -182,7 +182,8 @@ main {
 }
 
 .header-col a[aria-current='page']::before {
-  content: '▸ ';
+  /* A no-break space, so it stays when the link is a flex box (on touch screens). */
+  content: '▸\00a0';
 }
 
 .header-cta {
@@ -2409,4 +2410,67 @@ body > noscript {
   text-align: center;
   font: 1.1rem var(--terminal);
   color: var(--mint);
+}
+
+/* Focus moved to a page's title after navigation: it's for screen readers and the next Tab, not a visible ring. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* The page's code didn't load: shown above the prerendered text. */
+.load-failed {
+  margin: 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  font: 1.1rem/1.4 var(--terminal);
+}
+
+.load-failed button {
+  margin-left: 8px;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Touch screens: every control is at least 44px to tap, without changing the pixel look. Title-bar buttons keep
+   their size and get a larger invisible hit area. */
+@media (pointer: coarse) {
+  /* Each link is one 44px row, with no extra gap, so the list grows as little as it can. */
+  .site-header nav {
+    gap: 0;
+  }
+
+  .site-header nav a,
+  .filter-chip,
+  .filter-clear,
+  .post-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* Wide enough apart that neighbouring hit areas don't overlap (a tap meant for minimize can't close). */
+  .titlebar-buttons:not(.decorative) {
+    gap: 20px;
+  }
+
+  /* Above the window body, so the larger tap area below the button isn't covered by it. */
+  .titlebar-buttons > button,
+  .titlebar-buttons > a {
+    position: relative;
+    z-index: 1;
+  }
+
+  .titlebar-buttons > button::after,
+  .titlebar-buttons > a::after {
+    content: '';
+    position: absolute;
+    /* Measured from inside the 2px border: 18 + 26 tall and 20 + 24 wide make 44 × 44. */
+    inset: -13px -12px;
+  }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import Header from './components/Header'
 import HoloBackground from './components/HoloBackground'
-import { moduleFor, usePage } from './pageModules'
+import { moduleFor, pageFailed, usePage } from './pageModules'
+import PixelWindow from './components/PixelWindow'
 import { showLinkPreview } from './linkPreview'
 import { portfolioTracks, sections, site } from './site'
 import { href, useRoute } from './router'
@@ -60,6 +61,22 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [sectionKey])
 
+  // After moving to another section, focus its title, so a screen reader announces the new page and the next Tab
+  // starts there instead of back in the header. Not on the first page (nothing moved), and not for pop-ups, which
+  // focus their own heading.
+  const focusedSection = useRef(sectionKey)
+  const ready = page !== undefined && page !== null
+  useEffect(() => {
+    if (!ready || focusedSection.current === sectionKey) return
+    focusedSection.current = sectionKey
+    const title = document.querySelector<HTMLElement>('#page-title, #nf-title, #hero-title') ?? document.getElementById('main')
+    if (title && !title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1')
+    title?.focus()
+  }, [sectionKey, ready])
+
+  const module = moduleFor(route)
+  const failed = page === undefined && pageFailed(module)
+
   // Each page and post has its own title and link preview (the same ones its prerendered page shows). The first
   // page already has them, so the page list (which needs every post) loads only once you move around.
   const first = useRef(true)
@@ -69,7 +86,10 @@ export default function App() {
       return
     }
     let current = true
-    import('./pages/Missing').then(({ pageAt }) => current && showLinkPreview(pageAt(route)))
+    import('./pages/Missing').then(
+      ({ pageAt }) => current && showLinkPreview(pageAt(route)),
+      (error: unknown) => console.error('page title and preview not updated: the page list failed to load', error),
+    )
     return () => {
       current = false
     }
@@ -90,7 +110,18 @@ export default function App() {
       <HoloBackground />
       <Header route={route} />
       <main id="main" tabIndex={-1}>
-        {page}
+        {failed ? (
+          <PixelWindow title="error.exe" tone="pink" className="error-window">
+            <p className="error-line" role="alert">
+              <span className="error-badge" aria-hidden="true">×</span> ERROR! This page couldn’t load. Check your connection and try again.
+            </p>
+            <button type="button" className="pixel-button" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+          </PixelWindow>
+        ) : (
+          page
+        )}
       </main>
       <footer className="site-footer">
         <span>

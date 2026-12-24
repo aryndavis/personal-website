@@ -51,8 +51,10 @@ const MAX_DESCRIPTION = 160
 /** Cuts long text at a word, with an ellipsis, so it fits a search result. */
 export function trimDescription(text: string, max = MAX_DESCRIPTION) {
   const flat = text.replace(/\s+/g, ' ').trim()
-  if (flat.length <= max) return flat
-  const cut = flat.slice(0, max - 1)
+  const chars = [...flat]
+  if (chars.length <= max) return flat
+  // Cut between characters, never inside an emoji.
+  const cut = chars.slice(0, max - 1).join('')
   return `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : cut.length).replace(/[\s,.;:–—-]+$/, '')}…`
 }
 

@@ -1,6 +1,6 @@
 import type { Inline } from '../../content/types'
+import { isWebLink } from '../../links'
 
-const isWebLink = (url: string) => /^https?:\/\//i.test(url)
 // A page on this site: one leading slash. Browsers read /\host and //host (and a slash after a tab or space) as
 // another site, so those don't count.
 const isSitePath = (url: string) => /^\/(?![/\\\s])/.test(url)

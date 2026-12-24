@@ -29,8 +29,18 @@ export const normalize = (path: string) => {
 /** Whether the app draws this path itself (so a link to it can skip the reload). */
 export const isAppPath = (path: string) => APP_SECTIONS.has(normalize(path).split('/')[1] ?? '')
 
-/** The old #/ address a link may still use (#/wine/x → /wine/x), or null for anything else, like #main. */
-export const fromHashLink = (hash: string) => (hash.startsWith('#/') ? normalize(hash.slice(1)) : null)
+const SAME_SITE = 'https://app.invalid'
+
+/**
+ * The old #/ address a link may still use (#/wine/x → /wine/x), or null for anything else, like #main. The path is
+ * read as a URL on this site, with backslashes and repeated slashes collapsed, so "#//evil.com" or "#/wine//evil.com"
+ * can never become an address on another site.
+ */
+export function fromHashLink(hash: string) {
+  if (!hash.startsWith('#/')) return null
+  const url = new URL(normalize(hash.slice(1)).replace(/\\/g, '/').replace(/\/{2,}/g, '/'), SAME_SITE)
+  return url.origin === SAME_SITE ? normalize(url.pathname) : null
+}
 
 /** The app path for an address on this host: on Gen Z With A Glass's domain, /a-post is /wine/a-post. */
 export const appPathOn = (host: string, path: string) =>
@@ -70,8 +80,9 @@ function go(path: string, replace: boolean) {
     else window.location.assign(link)
     return
   }
-  if (replace) window.history.replaceState(null, '', link)
-  else window.history.pushState(null, '', link)
+  // Each step remembers the page it came from, so closing a pop-up can step back instead of adding a step.
+  if (replace) window.history.replaceState(window.history.state, '', link)
+  else window.history.pushState({ from: readRoute() }, '', link)
   window.dispatchEvent(new Event(CHANGE))
 }
 
@@ -87,6 +98,15 @@ export function adoptHashLink() {
 /** Swaps the current address for another without adding a history step (an old link that moved). */
 export function redirect(path: string) {
   go(path, true)
+}
+
+/**
+ * Goes back to `path`: one step back in history when the page that's open was opened from there (so the Back
+ * button doesn't reopen a closed pop-up), otherwise forward to it (a pop-up opened from a shared link).
+ */
+export function returnTo(path: string) {
+  if ((window.history.state as { from?: string } | null)?.from === normalize(path)) window.history.back()
+  else navigate(path)
 }
 
 export function navigate(path: string) {
