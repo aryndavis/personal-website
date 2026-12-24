@@ -110,8 +110,9 @@ const html = (text) => text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '
 /** One line of the digest's Markdown as HTML: links, bold, italics and backslash escapes (all the digest uses). */
 function inlineHtml(text) {
   const escaped = []
-  // Set escaped characters aside first, so they're never read as formatting.
-  const marked = text.replace(/\\(.)/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
+  // Set escaped characters aside first, so they're never read as formatting. Their placeholders are NUL-number-NUL,
+  // so any NUL already in the text goes first: a look-alike placeholder would pull in another character.
+  const marked = text.replaceAll('\u0000', '').replace(/\\(.)/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
   const restore = (part) => part.replace(/\u0000(\d+)\u0000/g, (_, i) => escaped[Number(i)])
   return html(marked)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => `<a href="${restore(url)}">${label}</a>`)

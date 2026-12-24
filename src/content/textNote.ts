@@ -98,11 +98,22 @@ const DEFAULT_LIMIT = 300
 export type ParseResult = { ok: true; note: TastingNote } | { ok: false; error: string }
 
 const key = (label: string) => label.toLowerCase().replace(/[^a-z]/g, '')
-const clean = (text: string) =>
-  text
-    // Drop control characters except newlines; smart quotes and emoji are fine.
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
-    .trim()
+/** The field a label fills, from the label tables' own entries only ("constructor" is not a label). */
+const fieldFor = (labels: Record<string, Field>, label: string): Field | undefined => (Object.hasOwn(labels, key(label)) ? labels[key(label)] : undefined)
+
+// Characters that don't belong in a post: control characters (but not newlines), U+FFFE and U+FFFF (which XML
+// forbids, so one would break the RSS feed), half an emoji, and invisible formatting that can hide or reverse
+// text (zero-width spaces, word joiners, byte order marks, soft hyphens, and the left-to-right and right-to-left
+// controls). The zero-width joiner stays: emoji like 👩‍🍳 are built with it. Smart quotes and emoji are fine.
+const UNWANTED = /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
+/** Drops unwanted characters, keeping the line's spacing, tabs included (for the notes, where indents and blank lines stay). */
+const strip = (text: string) => text.replace(UNWANTED, '')
+/** One field's text: a tab between words becomes a space, so "Nose:<tab>cherry" doesn't run together. */
+const clean = (text: string) => strip(text).replace(/\t/g, ' ').trim()
+/** True when nothing visible is left: no letter, number, symbol or punctuation. */
+const isBlank = (text: string) => !/[\p{L}\p{N}\p{S}\p{P}]/u.test(text)
+/** The first `max` characters, never splitting an emoji. */
+const firstChars = (text: string, max: number) => [...text].slice(0, max).join('')
 const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[\s_-]+/g, ' ').trim()
 const list = (text: string) =>
   text
@@ -187,7 +198,7 @@ export function parseTextNote(text: string, today: string): ParseResult {
   const first = clean(lines.shift() ?? '').match(/^wine\b\s*:?\s*(.*)$/i)
   if (!first) return { ok: false, error: 'Start with "wine: Name, Grape, Year". Text "wine help" for the template.' }
   const parts = first[1].split(',').map((part) => part.trim())
-  if (parts.length < 3 || parts.some((part) => !part)) {
+  if (parts.length < 3 || parts.some(isBlank)) {
     return { ok: false, error: 'The first line needs the wine, grape and year, like "wine: Domaine Example Poulsard, Poulsard, 2022".' }
   }
   const vintage = readVintage(parts.pop()!, today)
@@ -223,7 +234,7 @@ function labelLine(line: string): { label: string; value: string } | null {
 /** Whether a text looks like an edit to a waiting preview: its first line is a known "label:" line. */
 export function isEditText(text: string): boolean {
   const first = labelLine(clean(splitLines(text.trim())[0] ?? ''))
-  return Boolean(first && (EDIT_FIELDS[key(first.label)] || isNotesLabel(first.label) || isMoreLabel(first.label)))
+  return Boolean(first && (fieldFor(EDIT_FIELDS, first.label) || isNotesLabel(first.label) || isMoreLabel(first.label)))
 }
 
 /**
@@ -241,24 +252,24 @@ function readLines(note: Record<string, unknown>, lines: string[], today: string
     const line = clean(lines[i])
     if (!line) continue
     const match = labelLine(line)
-    if (!match) return { ok: false, error: `I couldn't read "${line.slice(0, 40)}". Use "label: value" on each line, and put longer writing after "notes:".` }
+    if (!match) return { ok: false, error: `I couldn't read "${firstChars(line, 40)}". Use "label: value" on each line, and put longer writing after "notes:".` }
     const { label } = match
     if (isNotesLabel(label)) {
       // Everything from here on is the extra notes, blank lines and all.
-      const rest = [match.value, ...lines.slice(i + 1)].join('\n').trim()
+      const rest = [match.value, ...lines.slice(i + 1).map(strip)].join('\n').trim()
       if (rest) note.thoughts = rest
       else delete note.thoughts
       break
     }
     if (isMoreLabel(label)) {
-      const rest = [match.value, ...lines.slice(i + 1)].join('\n').trim()
+      const rest = [match.value, ...lines.slice(i + 1).map(strip)].join('\n').trim()
       if (rest) note.thoughts = addToNotes(note.thoughts, rest)
       break
     }
-    const field = labels[key(label)]
+    const field = fieldFor(labels, label)
     if (!field) return { ok: false, error: `I don't know the label "${label}". Text "wine help" for the list.` }
     const value = match.value.trim()
-    if (!value) {
+    if (isBlank(value)) {
       // A template line left blank, or an edit clearing a field.
       if (REQUIRED.includes(field)) return { ok: false, error: `${label.toLowerCase()} can’t be blank.` }
       delete note[field]
@@ -278,14 +289,22 @@ function readLines(note: Record<string, unknown>, lines: string[], today: string
   return { ok: true, note: note as unknown as TastingNote }
 }
 
+/** YYYY-MM-DD for a day that exists (not 2026-02-30 or 2026-13-01). */
+function isCalendarDate(date: string): boolean {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date
+}
+
 const STRING_FIELDS = ['wine', 'grape', 'vintage', 'date', 'producer', 'region', 'boughtAt', 'verdict', 'pairedWith', 'moment', 'look', 'nose', 'palate', 'finish', 'thoughts', 'title', 'summary'] as const
 
 /** Checks a stored texted note before it reaches the site, so a bad file can't break the build or the page. */
 export function isTextNote(value: unknown): value is TastingNote {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const note = value as Record<string, unknown>
-  if (typeof note.wine !== 'string' || typeof note.grape !== 'string' || typeof note.vintage !== 'string') return false
-  if (typeof note.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(note.date)) return false
+  if (typeof note.wine !== 'string' || typeof note.grape !== 'string' || isBlank(note.wine) || isBlank(note.grape)) return false
+  if (typeof note.vintage !== 'string' || !/^(\d{4}|NV)$/.test(note.vintage)) return false
+  // A real calendar date: "2026-02-30" would print as "Invalid Date" in the byline and the feed.
+  if (typeof note.date !== 'string' || !isCalendarDate(note.date)) return false
   for (const field of Object.keys(note)) {
     const value = note[field]
     if ((STRING_FIELDS as readonly string[]).includes(field)) {

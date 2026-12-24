@@ -11,8 +11,11 @@ export const ORIGIN = site.url
 /** Separate static pages (public/), listed in the sitemap alongside the app's pages. */
 export const STATIC_PAGES = ['/sms/', '/terms/', '/privacy/']
 
+// Characters XML 1.0 forbids. One in the RSS feed makes readers reject the whole feed, so they never reach a page.
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
+
 const escape = (text) =>
-  String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
+  String(text).replace(NOT_XML, '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
 /**
  * Replaces exactly one match, so a template change can't silently skip a tag. `replacement` is a function
