@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { isTextNote, parseTextNote } from '../src/content/textNote.ts'
 import { handleSms } from '../netlify/lib/sms.ts'
 import { twilioSignature } from '../netlify/lib/twilio.ts'
+import { memoryStore } from './test-support/memory-store.mjs'
 
 const TODAY = '2026-10-20'
 
@@ -128,6 +129,10 @@ test('signatures match an independent HMAC-SHA1 implementation', async () => {
 const OWNER = '+15551234567'
 const URL_ = 'https://arynlynn.com/api/sms'
 
+// A fresh Twilio message id (SM and 32 hex digits) for each text, as Twilio sends.
+let sids = 0
+const messageSid = () => `SM${(++sids).toString(16).padStart(32, '0')}`
+
 function setup(overrides = {}) {
   const data = new Map()
   const published = []
@@ -140,11 +145,7 @@ function setup(overrides = {}) {
     publishing: true,
     timeZone: 'America/New_York',
     wineUrl: 'https://genzwithaglass.com',
-    store: {
-      get: async (k) => (data.has(k) ? structuredClone(data.get(k)) : null),
-      set: async (k, v) => void data.set(k, structuredClone(v)),
-      delete: async (k) => void data.delete(k),
-    },
+    store: memoryStore(data),
     readTextNotes: async () => published,
     publish: async (note) => void published.push(note),
     slugFor: (note) => `${note.wine.toLowerCase().replace(/\W+/g, '-')}-${note.vintage}`,
@@ -156,7 +157,7 @@ function setup(overrides = {}) {
     ...overrides,
   }
   const send = async (body, { from = OWNER, sign = true, signature, extra = {} } = {}) => {
-    const params = { Body: body, From: from, To: '+15550000000', MessageSid: 'SM' + Math.random(), AccountSid: 'AC1', ...extra }
+    const params = { Body: body, From: from, To: '+15550000000', MessageSid: messageSid(), AccountSid: 'AC1', ...extra }
     const headers = { 'content-type': 'application/x-www-form-urlencoded' }
     if (sign) headers['x-twilio-signature'] = signature ?? (await twilioSignature('secret-token', URL_, params))
     const response = await handleSms(new Request(URL_, { method: 'POST', headers, body: new URLSearchParams(params) }), deps)
@@ -277,16 +278,16 @@ test('daily limits', async () => {
 
 // ---------- when the services behind it fail (sad paths) ----------
 
-const failingStore = (failOn) => {
-  const data = new Map()
-  const maybeFail = (op) => {
-    if (failOn.includes(op)) throw new Error(`blob store ${op} failed`)
+const failingStore = (failOn) => memoryStore(new Map(), { failOn })
+
+// Makes clearing the waiting preview fail (the conditional write that empties it), as if storage broke right after a post.
+const breakClearing = (store) => {
+  const { setIf } = store
+  store.setIf = async (key, value, version) => {
+    if (key === 'pending' && value === null) throw new Error('blob store set failed')
+    return setIf(key, value, version)
   }
-  return {
-    get: async (k) => (maybeFail('get'), data.has(k) ? structuredClone(data.get(k)) : null),
-    set: async (k, v) => (maybeFail('set'), void data.set(k, structuredClone(v))),
-    delete: async (k) => (maybeFail('delete'), void data.delete(k)),
-  }
+  return () => (store.setIf = setIf)
 }
 
 const quietly = async (fn) => {
@@ -323,14 +324,11 @@ test('a note that posted is never posted twice, even if clearing its preview fai
   const store = failingStore([])
   const { send, yes, published } = setup({ store })
   await send('wine: Once Only, Gamay, 2023')
-  const originalDelete = store.delete
-  store.delete = async () => {
-    throw new Error('blob store delete failed')
-  }
+  const restore = breakClearing(store)
 
   // Act: YES posts it (cleanup fails quietly), then a second YES
   const first = await quietly(() => yes())
-  store.delete = originalDelete
+  restore()
   const second = await yes()
 
   // Assert
@@ -496,12 +494,9 @@ test('if clearing the preview fails after posting, an edit is turned away and YE
   const store = failingStore([])
   const { send, yes, published } = setup({ store })
   await send('wine: Once Only, Gamay, 2023')
-  const originalDelete = store.delete
-  store.delete = async () => {
-    throw new Error('blob store delete failed')
-  }
+  const restore = breakClearing(store)
   await quietly(() => yes())
-  store.delete = originalDelete
+  restore()
   assert.match((await send('rating: 5')).reply, /already being posted/)
   assert.match((await yes()).reply, /already posted/)
   assert.equal(published.length, 1)
@@ -544,12 +539,16 @@ test('a spoofed sender guessing blindly: three wrong codes discard the preview',
   assert.equal(published.length, 0)
 })
 
-test('the code works with "y", a comma or a trailing period, and lasts through edits', async () => {
+test('the code works with "y", a comma or a trailing period; an edit sends a new code, and the old one no longer posts', async () => {
   const { send, published, code } = setup()
   await send('wine: Kept, Gamay, 2023')
   const first = code()
-  assert.match((await send('price: $$')).reply, new RegExp(`Updated preview[\\s\\S]*Reply YES ${first}`))
-  assert.match((await send(`Yes, ${first}.`)).reply, /Posted!/)
+  const updated = (await send('price: $$')).reply
+  const second = updated.match(/Updated preview[\s\S]*Reply YES (\d{4})/)[1]
+  assert.equal(code(), second)
+  if (second !== first) assert.equal((await send(`YES ${first}`)).reply, 'That code doesn’t match the preview. Your preview is still saved; check the code and try again.')
+  assert.equal(published.length, 0)
+  assert.match((await send(`Yes, ${second}.`)).reply, /Posted!/)
   assert.equal(published.length, 1)
   await send('wine: Another, Gamay, 2023')
   assert.match((await send(`y ${code()}`)).reply, /Posted!/)

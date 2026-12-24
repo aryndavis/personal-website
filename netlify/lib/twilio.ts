@@ -29,8 +29,12 @@ export async function isFromTwilio(authToken: string, url: string, params: Recor
   return sameText(await twilioSignature(authToken, url, params), signature)
 }
 
+// Characters XML 1.0 forbids (control characters, U+FFFE and U+FFFF, half an emoji): Twilio can't read a reply
+// that contains one, and sends nothing.
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
+
 const escapeXml = (text: string) =>
-  text.replace(/[<>&'"]/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char]!)
+  text.replace(NOT_XML, '').replace(/[<>&'"]/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char]!)
 
 /** A TwiML reply. With no message, Twilio sends nothing back. */
 export function twiml(message?: string): Response {

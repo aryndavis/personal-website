@@ -6,7 +6,12 @@
 //    "more: …" adds to its notes, since Twilio cuts each plain text off at 1,600 characters.
 // 4. "YES" plus the preview's 4-digit code publishes the waiting note (a commit to the site's repo); "NO" throws
 //    it away. The preview, and so the code, only ever goes to the owner's real phone, so someone faking the
-//    owner's number can't confirm a post blindly. Three wrong codes discard the preview, so it can't be guessed.
+//    owner's number can't confirm a post blindly. Three wrong codes discard the preview, and ten in a day stop
+//    codes being checked until tomorrow, so it can't be guessed. Every edit gets a new code, so a code only ever
+//    confirms the version of the note it was sent with.
+// 5. Each Twilio message is handled once (a captured request can't be replayed), and every counter and every
+//    change to the waiting preview is a conditional write, so texts arriving at the same moment can't slip past a
+//    limit or undo each other.
 import { guessStyle, type TastingNote } from '../../src/content/tastingNotes.ts'
 import { MAX_TEXT_LENGTH, TEXT_TEMPLATE, editTextNote, isEditText, isTextNote, parseTextNote } from '../../src/content/textNote.ts'
 import { isFromTwilio, twiml } from './twilio.ts'
@@ -15,6 +20,10 @@ export interface Store {
   get(key: string): Promise<unknown>
   set(key: string, value: unknown): Promise<void>
   delete(key: string): Promise<void>
+  /** The value and a version tag that changes on every write, or null if the key doesn't exist. */
+  getVersioned(key: string): Promise<{ value: unknown; version: string } | null>
+  /** Writes only if the key is still at `version` (null: only if it doesn't exist yet). False if another write got there first. */
+  setIf(key: string, value: unknown, version: string | null): Promise<boolean>
 }
 
 export interface SmsDeps {
@@ -50,7 +59,15 @@ const MAX_POSTS_PER_DAY = 10
 // Room for a full text of emoji or curly quotes, which take up to 9 bytes a character here.
 const MAX_REQUEST_BYTES = 64_000
 const MAX_WRONG_CODES = 3
+// Across all previews in a day, so starting new previews doesn't buy more guesses.
+const MAX_WRONG_CODES_PER_DAY = 10
 const MAX_ATTACHMENTS = 10
+// A publish that never finished (the function was stopped mid-way) stops blocking the preview after this.
+const POSTING_STALE_MS = 2 * 60_000
+// Twilio won't send a reply longer than this (error 21617), so a longer preview would never arrive.
+const MAX_REPLY_LENGTH = 1600
+// How many times a conditional write is retried when other texts keep changing the same value.
+const WRITE_ATTEMPTS = 8
 
 /** A random 4-digit code for a preview, e.g. "0427". */
 export function newCode(): string {
@@ -69,6 +86,10 @@ function sameCode(a: string, b: string): boolean {
 }
 
 const normalizeNumber = (number: string) => number.replace(/[^\d+]/g, '')
+// A phone number in E.164 form, like +15551234567.
+const PHONE_NUMBER = /^\+\d{8,15}$/
+// Twilio message ids: SM or MM and 32 hex digits.
+const MESSAGE_SID = /^[SM]M[0-9a-f]{32}$/i
 
 export function dateIn(timeZone: string, date: Date): string {
   // en-CA formats as YYYY-MM-DD.
@@ -99,27 +120,58 @@ export function preview(note: TastingNote, code: string, heading = 'Preview'): s
     flavors ? `flavors: ${flavors}` : '',
     note.pairedWith ? `paired with: ${note.pairedWith}` : '',
     note.thoughts ? notesLine(note.thoughts) : '',
-    `Reply YES ${code} to post or NO to discard. To change something, text just that line, like "price: $$".`,
-  ]
-  return lines.filter(Boolean).join('\n')
+  ].filter(Boolean)
+  const codeLine = `Reply YES ${code} to post or NO to discard. To change something, text just that line, like "price: $$".`
+  return [...fitLines(lines, MAX_REPLY_LENGTH - codeLine.length - 1), codeLine].join('\n')
+}
+
+/** Shortens the longest lines (by whole characters, ending in "…") until they fit in `room`, joined by newlines. */
+function fitLines(lines: string[], room: number): string[] {
+  const out = lines.map((line) => [...line])
+  const size = () => out.reduce((sum, line) => sum + line.join('').length, 0) + out.length - 1
+  while (size() > room) {
+    const longest = out.reduce((a, b) => (b.length > a.length ? b : a))
+    const excess = size() - room
+    longest.splice(Math.max(20, longest.length - excess - 1))
+    longest.push('…')
+    if (longest.length <= 21 && size() > room) break
+  }
+  return out.map((line) => line.join(''))
 }
 
 /**
- * A note waiting for YES. `id` and `code` stay the same through edits; `posting` is set while YES publishes it;
- * `wrong` counts wrong codes. (Older entries have no id, so their start time stands in, and no code until one is
- * sent with a new preview.)
+ * A note waiting for YES. `id` stays the same through edits, and `code` changes with every edit; `posting` is the
+ * time YES started publishing it; `wrong` counts wrong codes. (Older entries have no id, so their start time stands
+ * in, no code until one is sent with a new preview, and `posting: true` instead of a time.)
  */
-type Pending = { note: TastingNote; at: number; id: string; code?: string; wrong?: number; posting?: boolean }
+type Pending = { note: TastingNote; at: number; id: string; code?: string; wrong?: number; posting?: number | boolean }
 
-/** The note waiting for YES, or null if there isn't one (or it expired). */
-async function waitingNote(deps: SmsDeps): Promise<Pending | null> {
-  const pending = (await deps.store.get(PENDING)) as { note: unknown; at: number; id?: string; code?: string; wrong?: number; posting?: boolean } | null
-  if (!pending || deps.now().getTime() - pending.at > PENDING_MINUTES * 60_000 || !isTextNote(pending.note)) {
-    if (pending) await deps.store.delete(PENDING)
-    return null
-  }
-  return { ...pending, note: pending.note, id: pending.id ?? String(pending.at) }
+/** The stored value as a note waiting for YES, or null if there isn't one, it expired, or it was cleared. */
+function waiting(value: unknown, now: number): Pending | null {
+  const pending = value as { note: unknown; at: number; id?: string } | null
+  if (!pending || typeof pending !== 'object' || now - pending.at > PENDING_MINUTES * 60_000 || !isTextNote(pending.note)) return null
+  return { ...(pending as Pending), id: pending.id ?? String(pending.at) }
 }
+
+async function waitingNote(deps: SmsDeps): Promise<Pending | null> {
+  return waiting(await deps.store.get(PENDING), deps.now().getTime())
+}
+
+/** True while a YES is publishing this note (and hasn't been stuck long enough to give up on). */
+const isPosting = (pending: Pending, now: number) => (typeof pending.posting === 'number' ? now - pending.posting < POSTING_STALE_MS : pending.posting === true)
+
+/** The id of the last posted note, and its link. Older entries hold just the id. */
+async function lastPosted(store: Store): Promise<{ id?: string; slug?: string }> {
+  const value = await store.get(POSTED)
+  return typeof value === 'string' ? { id: value } : ((value as { id?: string; slug?: string } | null) ?? {})
+}
+
+type YesOutcome =
+  | { kind: 'none' | 'already' | 'posting' | 'ask' | 'wrong' | 'discarded' }
+  | { kind: 'resend'; pending: Pending; code: string }
+  | { kind: 'post'; pending: Pending }
+
+type EditOutcome = { kind: 'none' | 'locked' } | { kind: 'error'; error: string } | { kind: 'edited'; note: TastingNote; code: string }
 
 const newId = (deps: SmsDeps) => `${deps.now().getTime()}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -131,16 +183,71 @@ const LONG_TEXT_LOST =
 
 const NOTHING_WAITING = 'There’s nothing waiting to post (previews expire after an hour). Text a note starting with "wine:".'
 
-async function bump(store: Store, key: string): Promise<number> {
-  const count = Number((await store.get(key)) ?? 0) + 1
-  await store.set(key, count)
-  return count
+/** A value kept changing under a conditional write: too many texts at the same moment. */
+class Busy extends Error {}
+
+/**
+ * Changes a stored value safely when texts arrive at the same moment. `decide` sees the current value and returns
+ * the value to `write` (null clears it; leave it out to change nothing) and a result. The write only lands if nothing
+ * else wrote in between; if something did, it reads and decides again.
+ */
+async function update<R>(store: Store, key: string, decide: (value: unknown) => { write?: unknown; result: R }): Promise<R> {
+  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
+    const current = await store.getVersioned(key)
+    const { write, result } = decide(current?.value ?? null)
+    if (write === undefined || (await store.setIf(key, write, current?.version ?? null))) return result
+  }
+  throw new Busy(`${key} kept changing`)
+}
+
+/**
+ * Adds one to a counter, unless it's already at `limit` (false). A slot taken this way is held even by texts arriving
+ * together, so it's how every daily limit is enforced. When too many texts race for it, this throws Busy rather than
+ * reporting the limit as reached: the texter gets "try again", not silence.
+ */
+const countUnder = (store: Store, key: string, limit = Infinity) =>
+  update(store, key, (value) => {
+    const count = Number(value ?? 0)
+    return count >= limit ? { result: false } : { write: count + 1, result: true }
+  })
+
+/** Gives back a slot taken with countUnder. A failure is logged: the slot stays used, which only errs on the strict side. */
+const giveBack = (store: Store, key: string) =>
+  update(store, key, (value) => {
+    const count = Number(value ?? 0)
+    return count > 0 ? { write: count - 1, result: undefined } : { result: undefined }
+  }).catch((error) => console.error(`sms: couldn't give back a slot in ${key}: ${(error as Error)?.message ?? String(error)}`))
+
+/** Clears the waiting preview, but only if it's still note `id` (a newer one texted meanwhile stays). */
+const clearPending = (store: Store, id: string) =>
+  update(store, PENDING, (value) => ({ write: (value as { id?: string } | null)?.id === id ? null : undefined, result: undefined }))
+
+/** Reads the body, stopping as soon as it's over `max` bytes (null), so a huge or endless body isn't read to the end. */
+async function readCapped(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null
+  if (!request.body) return ''
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  chunks.reduce((offset, chunk) => (bytes.set(chunk, offset), offset + chunk.byteLength), 0)
+  return new TextDecoder().decode(bytes)
 }
 
 export async function handleSms(request: Request, deps: SmsDeps): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } })
-  const raw = await request.text()
-  if (raw.length > MAX_REQUEST_BYTES) return new Response('Too large', { status: 413 })
+  const raw = await readCapped(request, MAX_REQUEST_BYTES)
+  if (raw === null) return new Response('Too large', { status: 413 })
   const params = Object.fromEntries(new URLSearchParams(raw))
 
   const signature = request.headers.get('x-twilio-signature')
@@ -152,13 +259,20 @@ export async function handleSms(request: Request, deps: SmsDeps): Promise<Respon
     )
     return new Response('Forbidden', { status: 403 })
   }
-  // Anyone else who texts the number gets silence.
-  if (!deps.allowedFrom || normalizeNumber(params.From ?? '') !== normalizeNumber(deps.allowedFrom)) {
+  // Anyone else who texts the number gets silence. The owner must be a real phone number: a placeholder setting
+  // like "off" would otherwise match senders with no number at all.
+  const owner = normalizeNumber(deps.allowedFrom)
+  if (!PHONE_NUMBER.test(owner) || normalizeNumber(params.From ?? '') !== owner) {
     console.warn(`sms: ignored, not from SMS_ALLOWED_FROM ${JSON.stringify({ fromEndsWith: (params.From ?? '').slice(-2), allowedSet: Boolean(deps.allowedFrom) })}`)
     return twiml()
   }
 
   try {
+    // Each message once: a replayed request (same MessageSid) changes nothing and gets no reply.
+    if (!MESSAGE_SID.test(params.MessageSid ?? '') || !(await deps.store.setIf(`sids/${params.MessageSid}`, deps.now().getTime(), null))) {
+      console.warn(`sms: ignored, repeated or missing MessageSid ${JSON.stringify({ messageSid: params.MessageSid ?? null })}`)
+      return twiml()
+    }
     const incoming: Partial<Incoming> = {}
     const response = await respond(params, deps, incoming)
     // The reply's opening words (never the code), so a missing reply can be traced to Twilio's side.
@@ -230,7 +344,13 @@ async function incomingText(params: Record<string, string>, deps: SmsDeps): Prom
 async function respond(params: Record<string, string>, deps: SmsDeps, seen: Partial<Incoming>): Promise<Response> {
   const today = dateIn(deps.timeZone, deps.now())
   // Counted before downloading anything, so the daily limit also caps attachment downloads.
-  if ((await bump(deps.store, `texts/${today}`)) > MAX_TEXTS_PER_DAY) return twiml()
+  // Too many texts racing for the counter get silence too: a reply to one it couldn't count would be one the daily
+  // cap never sees, so a burst could run up any number of replies.
+  const underTextLimit = await countUnder(deps.store, `texts/${today}`, MAX_TEXTS_PER_DAY).catch((error: unknown) => {
+    if (error instanceof Busy) return false
+    throw error
+  })
+  if (!underTextLimit) return twiml()
   if (!deps.publishing) return twiml('Posting by text is turned off right now.')
 
   const incoming = await incomingText(params, deps)
@@ -238,38 +358,103 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
   const { body } = incoming
   if (incoming.unreadable && !body) return twiml(LONG_TEXT_LOST)
   if (!body) return twiml(incoming.media ? 'I got a picture but no text. Tasting notes have to come as a typed or pasted text.' : 'That text came through empty. Try sending it again.')
-  const command = body.toLowerCase().replace(/[.!\s]+$/g, '')
+  // The lookbehind keeps this linear: a long run of dots followed by a letter is checked once, not once per dot.
+  const command = body.toLowerCase().replace(/(?<![.!\s])[.!\s]+$/, '')
 
   if (command === 'help' || command === 'wine help') return twiml(`Text a tasting note like this (only the first line is required):\n\n${TEXT_TEMPLATE}\n\n${EDIT_HELP}`)
 
   if (command === 'no' || command === 'n') {
-    await deps.store.delete(PENDING)
-    return twiml('Discarded. Nothing was posted.')
+    const now = deps.now().getTime()
+    // Conditional like every other change to the preview, so a YES claiming it at the same moment can't be undone.
+    const posting = await update(deps.store, PENDING, (value) => {
+      const pending = waiting(value, now)
+      if (pending && isPosting(pending, now)) return { result: true }
+      return { write: value === null ? undefined : null, result: false }
+    })
+    return twiml(posting ? 'That note is already being posted, so it can’t be discarded now.' : 'Discarded. Nothing was posted.')
   }
 
   // "YES 1234", "yes, 1234" or "YES1234". Only digits count as a code, so "yes please" asks for it without using up a try.
   const yes = command.match(/^(?:yes|y)(?:[,:]?\s*(\d+)|[,:]?\s+\S.*)?$/)
   if (yes) {
-    const pending = await waitingNote(deps)
-    if (!pending) return twiml(NOTHING_WAITING)
-    // Saved before codes existed: send the preview again, now with a code.
-    if (!pending.code) {
-      const code = newCode()
-      await deps.store.set(PENDING, { ...pending, code, wrong: 0 })
-      return twiml(preview(pending.note, code, 'Confirm with the code'))
+    const now = deps.now().getTime()
+    const guessed = yes[1]
+    const wrongKey = `wrong/${today}`
+    // A guess takes one of the day's wrong-code slots before it's checked, so texts arriving together can't all be
+    // checked against the same count. The slot is given back below unless the guess turns out wrong.
+    if (guessed && !(await countUnder(deps.store, wrongKey, MAX_WRONG_CODES_PER_DAY))) {
+      return twiml(`There have been ${MAX_WRONG_CODES_PER_DAY} wrong codes today, so codes aren’t checked again until tomorrow. Nothing was posted.`)
     }
-    if (!yes[1]) return twiml('Reply YES with the code from the preview, like "YES 1234".')
-    if (!sameCode(yes[1], pending.code)) {
-      const wrong = (pending.wrong ?? 0) + 1
-      if (wrong >= MAX_WRONG_CODES) {
-        await deps.store.delete(PENDING)
-        return twiml(`That code didn’t match ${MAX_WRONG_CODES} times, so the preview was discarded and nothing was posted. Text the note again to start over.`)
+    // One decision per version of the preview: of texts arriving together, only one can use it at a time.
+    const decide = (posted: { id?: string }) => update(deps.store, PENDING, (value): { write?: unknown; result: YesOutcome } => {
+      const pending = waiting(value, now)
+      if (!pending) return { result: { kind: 'none' } }
+      if (posted.id === pending.id) return { write: null, result: { kind: 'already' } }
+      if (isPosting(pending, now)) return { result: { kind: 'posting' } }
+      // Saved before codes existed: send the preview again, now with a code.
+      if (!pending.code) {
+        const code = newCode()
+        return { write: { ...pending, code, wrong: 0 }, result: { kind: 'resend', pending, code } }
       }
-      await deps.store.set(PENDING, { ...pending, wrong })
-      return twiml('That code doesn’t match the preview. Your preview is still saved; check the code and try again.')
+      if (!guessed) return { result: { kind: 'ask' } }
+      if (!sameCode(guessed, pending.code)) {
+        const wrong = (pending.wrong ?? 0) + 1
+        return { write: wrong >= MAX_WRONG_CODES ? null : { ...pending, wrong }, result: { kind: wrong >= MAX_WRONG_CODES ? 'discarded' : 'wrong' } }
+      }
+      // Claimed for this YES: edits and other YES texts are turned away until it's done.
+      return { write: { ...pending, posting: now }, result: { kind: 'post', pending } }
+    })
+    // If the decision fails (the store is down, or the preview kept changing), the guess was never checked, so its
+    // slot goes back before the error reaches the texter.
+    const decided = (async () => {
+      const posted = await lastPosted(deps.store)
+      return { posted, outcome: await decide(posted) }
+    })().catch(async (error: unknown) => {
+      if (guessed) await giveBack(deps.store, wrongKey)
+      throw error
+    })
+    const { posted, outcome } = await decided
+    if (guessed && outcome.kind !== 'wrong' && outcome.kind !== 'discarded') await giveBack(deps.store, wrongKey)
+    switch (outcome.kind) {
+      case 'none':
+        return twiml(NOTHING_WAITING)
+      case 'already':
+        return twiml(posted.slug ? `That one’s already posted: ${deps.wineUrl}/${posted.slug}` : 'That one’s already posted.')
+      case 'posting':
+        return twiml('That note is already being posted. You’ll get the link in a moment.')
+      case 'resend':
+        return twiml(preview(outcome.pending.note, outcome.code, 'Confirm with the code'))
+      case 'ask':
+        return twiml('Reply YES with the code from the preview, like "YES 1234".')
+      case 'wrong':
+      case 'discarded':
+        return twiml(
+          outcome.kind === 'wrong'
+            ? 'That code doesn’t match the preview. Your preview is still saved; check the code and try again.'
+            : `That code didn’t match ${MAX_WRONG_CODES} times, so the preview was discarded and nothing was posted. Text the note again to start over.`,
+        )
     }
+    const { pending } = outcome
     const { note } = pending
-    if (Number((await deps.store.get(`posts/${today}`)) ?? 0) >= MAX_POSTS_PER_DAY) {
+    const postsKey = `posts/${today}`
+    // Releases this YES's claim so YES can try again. Only its own claim: not a newer preview that replaced this one,
+    // and not a later YES that took over after this one ran past POSTING_STALE_MS.
+    const releaseClaim = () =>
+      update(deps.store, PENDING, (value) => {
+        const current = value as { id?: string; posting?: unknown } | null
+        return { write: current?.id === pending.id && current.posting === now ? { ...current, posting: false } : undefined, result: undefined }
+      }).catch(() => {})
+    // The day's post slot is taken now, while this YES holds the claim, so two previews confirmed together can't
+    // both slip under the limit, and the post is counted even if the cleanup after publishing fails.
+    let underLimit: boolean
+    try {
+      underLimit = await countUnder(deps.store, postsKey, MAX_POSTS_PER_DAY)
+    } catch (error) {
+      await releaseClaim()
+      throw error
+    }
+    if (!underLimit) {
+      await releaseClaim()
       return twiml(`That’s ${MAX_POSTS_PER_DAY} posts today, the daily limit. Your preview is saved; reply YES ${pending.code} tomorrow.`)
     }
     let slug: string
@@ -278,24 +463,23 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
       // Already posted (say, the preview couldn't be cleared after an earlier YES): don't post it twice.
       const alreadyPosted = published.find((existing) => JSON.stringify(existing) === JSON.stringify(note))
       if (alreadyPosted) {
-        await deps.store.delete(PENDING).catch(() => {})
+        await giveBack(deps.store, postsKey)
+        await clearPending(deps.store, pending.id).catch(() => {})
         return twiml(`That one’s already posted: ${deps.wineUrl}/${deps.slugFor(note, published.filter((n) => n !== alreadyPosted))}`)
       }
       slug = deps.slugFor(note, published)
-      // Edits that arrive while this publishes are turned away (see below).
-      await deps.store.set(PENDING, { ...pending, posting: true })
       await deps.publish(note, `Add tasting note by text: ${note.wine} ${note.vintage}`)
     } catch (error) {
       console.error(`sms: publish failed: ${(error as Error)?.stack ?? String(error)}`)
-      await deps.store.set(PENDING, { ...pending, posting: false }).catch(() => {})
+      await giveBack(deps.store, postsKey)
+      await releaseClaim()
       return twiml(`I couldn’t post that just now. Your preview is still saved, so reply YES ${pending.code} to try again.`)
     }
     // It's posted. Bookkeeping failures after this point must not make it look unposted (a second YES
     // would post it twice), so they're logged and the reply still says it worked.
     try {
-      await deps.store.set(POSTED, pending.id)
-      await deps.store.delete(PENDING)
-      await bump(deps.store, `posts/${today}`)
+      await deps.store.set(POSTED, { id: pending.id, slug })
+      await clearPending(deps.store, pending.id)
     } catch (error) {
       console.error(`sms: posted, but clearing the preview failed: ${(error as Error)?.stack ?? String(error)}`)
     }
@@ -305,29 +489,39 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
   if (/^books?\b/i.test(body)) return twiml('Adding books by text isn’t set up yet.')
 
   if (/^wine\b/i.test(body)) {
-    const waiting = await waitingNote(deps)
+    const now = deps.now().getTime()
+    const pending = await waitingNote(deps)
+    const replacing = pending !== null && !isPosting(pending, now)
     const result = parseTextNote(body, today)
     // A failed new note leaves a waiting preview alone; say so, since "wine:" may have been meant as an edit.
-    if (!result.ok) return twiml(waiting && !waiting.posting ? `${result.error} Your waiting preview is unchanged (use "name:" to rename it).` : result.error)
+    if (!result.ok) return twiml(replacing ? `${result.error} Your waiting preview is unchanged (use "name:" to rename it).` : result.error)
     const code = newCode()
-    await deps.store.set(PENDING, { note: result.note, at: deps.now().getTime(), id: newId(deps), code, wrong: 0 })
-    return twiml(preview(result.note, code, waiting && !waiting.posting ? 'New preview (replaces the last one)' : 'Preview'))
+    // Replaces whatever is waiting. A note still being posted carries on: its cleanup only clears its own preview.
+    await deps.store.set(PENDING, { note: result.note, at: now, id: newId(deps), code, wrong: 0 })
+    return twiml(preview(result.note, code, replacing ? 'New preview (replaces the last one)' : 'Preview'))
   }
 
   if (isEditText(body)) {
-    const pending = await waitingNote(deps)
-    if (!pending || pending.posting || (await deps.store.get(POSTED)) === pending.id) {
-      return twiml(pending ? 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.' : NOTHING_WAITING)
-    }
-    const result = editTextNote(pending.note, body, today)
-    if (!result.ok) return twiml(`${result.error} Your preview is unchanged.`)
-    // Editing restarts the hour, so a long back-and-forth doesn't expire mid-edit.
-    const code = pending.code ?? newCode()
-    await deps.store.set(PENDING, { ...pending, note: result.note, at: deps.now().getTime(), code })
-    return twiml(preview(result.note, code, 'Updated preview'))
+    const now = deps.now().getTime()
+    const posted = await lastPosted(deps.store)
+    const outcome = await update(deps.store, PENDING, (value): { write?: unknown; result: EditOutcome } => {
+      const pending = waiting(value, now)
+      if (!pending) return { result: { kind: 'none' } }
+      if (isPosting(pending, now) || posted.id === pending.id) return { result: { kind: 'locked' } }
+      const result = editTextNote(pending.note, body, today)
+      if (!result.ok) return { result: { kind: 'error', error: result.error } }
+      // A new code with every edit: the code confirms the version it was sent with, so an edit slipped in before
+      // YES (by someone faking the owner's number) can't ride along on the code for the version she read.
+      // Editing also restarts the hour, so a long back-and-forth doesn't expire mid-edit.
+      const code = newCode()
+      return { write: { ...pending, note: result.note, at: now, code }, result: { kind: 'edited', note: result.note, code } }
+    })
+    if (outcome.kind === 'edited') return twiml(preview(outcome.note, outcome.code, 'Updated preview'))
+    if (outcome.kind === 'error') return twiml(`${outcome.error} Your preview is unchanged.`)
+    return twiml(outcome.kind === 'none' ? NOTHING_WAITING : 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.')
   }
 
-  const waiting = await waitingNote(deps)
-  if (waiting && !waiting.posting) return twiml('I didn’t add that to your preview. If it’s more of your notes, send it again starting with "more:".')
+  const pending = await waitingNote(deps)
+  if (pending && !isPosting(pending, deps.now().getTime())) return twiml('I didn’t add that to your preview. If it’s more of your notes, send it again starting with "more:".')
   return twiml('Start a tasting note with "wine: Name, Grape, Year". Text "wine help" for the template.')
 }
