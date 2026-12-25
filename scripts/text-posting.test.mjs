@@ -643,11 +643,67 @@ test('"more:" adds to the notes, as many times as needed, and YES posts all of i
   await send('wine: X, Gamay, 2020\nrating: 4\nnotes: First part.')
   const second = await send('More: It was so good because')
   assert.match(second.reply, /^Updated preview/)
-  assert.match(second.reply, /notes: 35 characters, ending “First part. It was so good because”/)
+  assert.match(second.reply, /^Updated preview: X 2020 \(Gamay\)\nAdded 22 characters to your notes\.\n/)
+  assert.match(second.reply, /notes: 35 characters, “First part\. It was so good because”/)
   await send('more: of the fruit.\n\nrating: this line is part of the notes')
   await yes()
   assert.equal(published[0].thoughts, 'First part.\n\nIt was so good because of the fruit.\n\nrating: this line is part of the notes')
   assert.equal(published[0].rating, 4)
+})
+
+test('a long note shows how it starts and how it ends, so a lost opening shows up in the preview', async () => {
+  const { send } = setup()
+  const { reply } = await send(`wine: X, Gamay, 2020\nnotes: I finally got a taste of a New Zealand sauv blanc. ${'Middle. '.repeat(20)}And a taste for the real good stuff :D`)
+  assert.match(reply, /notes: \d+ characters, starting “I finally got a taste of a New…” and ending “…ste for the real good stuff :D”/)
+})
+
+test('"notes:" over notes that are already there says they were replaced, and how to add instead', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: The first half of what I wrote.')
+  const { reply } = await send('notes: The second half.')
+  assert.match(reply, /^Updated preview: X 2020 \(Gamay\)\nYour notes were replaced \(the old ones were 31 characters\)\. To add to notes instead, start the text with &quot;more:&quot;\.\n/)
+  assert.equal(data.get('pending').note.thoughts, 'The second half.')
+  assert.match((await send('notes:')).reply, /\nYour notes were removed \(they were 16 characters\)\.\n/)
+  // A first "notes:" (nothing to lose) and a resend of the same notes with more on the end don't warn.
+  assert.doesNotMatch((await send('notes: Fresh start.')).reply, /replaced|removed/)
+  assert.doesNotMatch((await send('notes: Fresh start. And more.')).reply, /replaced|removed/)
+})
+
+test('a "more:" part that is already in the notes is not added twice', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: The first half.')
+  await send('more: The second half, which is long enough to count.')
+  const { reply } = await send('more: The second half, which is long enough to count.')
+  assert.equal(reply, 'That part is already in your notes, so I didn’t add it again. Your preview is unchanged.')
+  assert.equal(data.get('pending').note.thoughts, 'The first half.\n\nThe second half, which is long enough to count.')
+  // A short phrase that comes up again is just more notes.
+  await send('more: So good.')
+  await send('more: So good.')
+  assert.match(data.get('pending').note.thoughts, /So good\.\n\nSo good\.$/)
+})
+
+test('what happened to the Starborough note: each step now says what it did, and the repeat is refused', async () => {
+  const { send, yes, published } = setup()
+  const first = 'I finally got a taste of a New Zealand sauv blanc!!!! It is zingy but also very fresh.'
+  const second = 'Anyways I just feel like sauv blancs are usually too tart for my taste :D'
+  await send(`wine: Starborough, Sauvignon Blanc, 2025\nnotes: ${first}`)
+  // Sending the second half with "notes:" used to replace the first half without a word.
+  assert.match((await send(`notes: ${second}`)).reply, new RegExp(`Your notes were replaced \\(the old ones were ${first.length} characters\\)`))
+  await send(`notes: ${first}`)
+  assert.match((await send(`more: ${second}`)).reply, new RegExp(`\\nAdded ${second.length} characters to your notes\\.\\n`))
+  assert.match((await send(`more: ${second}`)).reply, /already in your notes/)
+  await yes()
+  assert.equal(published[0].thoughts, `${first}\n\n${second}`)
+})
+
+test('a part ending in a face like :D finishes its paragraph; one ending mid-sentence carries on', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: So good :D')
+  await send('more: Next thought.')
+  await send('more: Then xD')
+  await send('more: After that and')
+  await send('more: the rest.')
+  assert.equal(data.get('pending').note.thoughts, 'So good :D\n\nNext thought.\n\nThen xD\n\nAfter that and the rest.')
 })
 
 test('"more:" starts the notes if there are none, and a blank one changes nothing', async () => {

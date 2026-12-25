@@ -219,10 +219,14 @@ const isNotesLabel = (label: string) => key(label) === 'notes' || key(label) ===
 const isMoreLabel = (label: string) => key(label) === 'more'
 const EDIT_FIELDS = { ...LABELS, ...EDIT_LABELS }
 
+// A text ending in a face like ":D", ";P" or "xD" finished its thought, even though it ends in a letter.
+const ENDS_IN_FACE = /(?:^|\s)(?:[:;=][-']?[A-Za-z]|[xX][DP])$/
+
 /** Adds a "more:" text to the notes: a new paragraph, or the same one if the last text stopped mid-sentence. */
 function addToNotes(notes: unknown, more: string): string {
   if (typeof notes !== 'string' || !notes) return more
-  return `${notes}${/[\p{L}\p{N},;:]$/u.test(notes) ? ' ' : '\n\n'}${more}`
+  const midSentence = /[\p{L}\p{N},;:]$/u.test(notes) && !ENDS_IN_FACE.test(notes)
+  return `${notes}${midSentence ? ' ' : '\n\n'}${more}`
 }
 
 /** Splits a cleaned line into its label and value, or null if it isn't "label: value". */

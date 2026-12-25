@@ -427,6 +427,19 @@ test('the longest preview the parser allows still fits in one Twilio message and
   assert.match(text, /^Preview: a{300}, a+…\nred · ♥♥♥♥½ · buy again: maybe · \$\$\$\$\n“a{400}”\n/)
 })
 
+test('the longest preview with a notice still fits in one message, and the notice is never shortened', () => {
+  const a = (n) => 'a'.repeat(n)
+  const result = parseTextNote(
+    [`wine: ${a(120)}, ${a(120)}, 2022`, `title: ${a(300)}`, 'style: red', 'rating: 4.5', 'buy again: maybe', 'price: $$$$', `verdict: ${a(400)}`, `flavors: ${a(300)}`, `paired with: ${a(300)}`, `notes: ${a(9000)}`].join('\n'),
+    TODAY,
+  )
+  const notice = 'Your notes were replaced (the old ones were 9,000 characters). To add to notes instead, start the text with "more:".'
+  const text = preview(result.note, '1234', 'Updated preview', notice)
+  assert.ok(text.length <= 1600, `preview is ${text.length} characters`)
+  assert.equal(text.split('\n')[1], notice)
+  assert.ok(text.endsWith('\nReply YES 1234 to post or NO to discard. To change something, text just that line, like "price: $$".'))
+})
+
 test('a short preview is left whole', () => {
   const result = parseTextNote('wine: Short, Gamay, 2022\nverdict: Fine.', TODAY)
   assert.equal(preview(result.note, '1234'), 'Preview: Short 2022 (Gamay)\nred (guessed)\n“Fine.”\nReply YES 1234 to post or NO to discard. To change something, text just that line, like "price: $$".')
