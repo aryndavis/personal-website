@@ -96,10 +96,10 @@ export function dateIn(timeZone: string, date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
-/** The notes' length and last words, so it's clear whether a long text arrived whole. */
 // How much of each end of the notes a preview shows. Both ends, so a missing opening is as easy to spot as a missing ending.
 const NOTES_END_CHARS = 30
 
+/** The notes' length and both ends, so it's clear whether a long text arrived whole. */
 function notesLine(notes: NonNullable<TastingNote['thoughts']>): string {
   if (typeof notes !== 'string') return 'notes: yes'
   const chars = [...notes.replace(/\s+/g, ' ').trim()]
