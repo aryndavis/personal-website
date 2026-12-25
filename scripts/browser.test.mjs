@@ -28,7 +28,9 @@ async function open(path, setup = async () => {}) {
   const page = await context.newPage()
   await setup(page, context)
   await page.goto(`${base}${path}`)
-  await page.locator('.site-header').waitFor()
+  // index.html's stand-in header has the same class and full arynlynn.com links, so wait until React has replaced
+  // it. Otherwise a slow start lets a test press a stand-in link and leave for the live site.
+  await page.waitForFunction(() => document.querySelector('.site-header') && !document.querySelector('main.prerender'))
   return page
 }
 
