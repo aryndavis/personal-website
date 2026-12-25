@@ -96,15 +96,46 @@ export function dateIn(timeZone: string, date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 }
 
-/** The notes' length and last words, so it's clear whether a long text arrived whole. */
+// How much of each end of the notes a preview shows. Both ends, so a missing opening is as easy to spot as a missing ending.
+const NOTES_END_CHARS = 30
+
+/** The notes' length and both ends, so it's clear whether a long text arrived whole. */
 function notesLine(notes: NonNullable<TastingNote['thoughts']>): string {
   if (typeof notes !== 'string') return 'notes: yes'
-  const words = [...notes.replace(/\s+/g, ' ')]
-  const ending = words.length > 40 ? `…${words.slice(-40).join('').trimStart()}` : words.join('')
-  return `notes: ${notes.length.toLocaleString('en-US')} characters, ending “${ending}”`
+  const chars = [...notes.replace(/\s+/g, ' ').trim()]
+  const count = `notes: ${notes.length.toLocaleString('en-US')} characters`
+  if (chars.length <= NOTES_END_CHARS * 2) return `${count}, “${chars.join('')}”`
+  const start = chars.slice(0, NOTES_END_CHARS).join('').trimEnd()
+  const end = chars.slice(-NOTES_END_CHARS).join('').trimStart()
+  return `${count}, starting “${start}…” and ending “…${end}”`
 }
 
-export function preview(note: TastingNote, code: string, heading = 'Preview'): string {
+/**
+ * What an edit did to the notes, said plainly at the top of the preview: added to, replaced, or removed. Null when
+ * the notes didn't change. `duplicate` is a "more:" part that's already in the notes, which isn't added twice.
+ */
+export function notesChange(before: TastingNote['thoughts'], after: TastingNote['thoughts']): { notice: string | null; duplicate: boolean } {
+  const old = typeof before === 'string' ? before : ''
+  const now = typeof after === 'string' ? after : ''
+  if (old === now) return { notice: null, duplicate: false }
+  if (now.startsWith(old)) {
+    const added = now.slice(old.length).trim()
+    // Long enough to be a real repeat, not a short phrase that happens to come up twice.
+    if (old && added.length >= 20 && old.includes(added)) return { notice: null, duplicate: true }
+    const what = old ? 'to your notes' : 'as your notes'
+    return { notice: `Added ${added.length.toLocaleString('en-US')} characters ${what}.`, duplicate: false }
+  }
+  if (!old.trim()) return { notice: null, duplicate: false }
+  return { notice: replacedOrRemoved(old, now), duplicate: false }
+}
+
+function replacedOrRemoved(before: string, after: string): string {
+  const had = before.length.toLocaleString('en-US')
+  if (!after) return `Your notes were removed (they were ${had} characters).`
+  return `Your notes were replaced (the old ones were ${had} characters). To add to notes instead, start the text with "more:".`
+}
+
+export function preview(note: TastingNote, code: string, heading = 'Preview', notice: string | null = null): string {
   const style = note.style ?? guessStyle(note.wine, note.grape)
   const facts = [
     style && `${style}${note.style ? '' : ' (guessed)'}`,
@@ -122,7 +153,10 @@ export function preview(note: TastingNote, code: string, heading = 'Preview'): s
     note.thoughts ? notesLine(note.thoughts) : '',
   ].filter(Boolean)
   const codeLine = `Reply YES ${code} to post or NO to discard. To change something, text just that line, like "price: $$".`
-  return [...fitLines(lines, MAX_REPLY_LENGTH - codeLine.length - 1), codeLine].join('\n')
+  // A notice (notes that were just replaced) goes right under the heading and is never shortened.
+  const fixed = notice ? notice.length + 1 : 0
+  const [first, ...rest] = fitLines(lines, MAX_REPLY_LENGTH - codeLine.length - 1 - fixed)
+  return [first, ...(notice ? [notice] : []), ...rest, codeLine].join('\n')
 }
 
 /** Shortens the longest lines (by whole characters, ending in "…") until they fit in `room`, joined by newlines. */
@@ -144,13 +178,35 @@ function fitLines(lines: string[], room: number): string[] {
  * time YES started publishing it; `wrong` counts wrong codes. (Older entries have no id, so their start time stands
  * in, no code until one is sent with a new preview, and `posting: true` instead of a time.)
  */
-type Pending = { note: TastingNote; at: number; id: string; code?: string; wrong?: number; posting?: number | boolean }
+type Pending = { note: TastingNote; at: number; id: string; code?: string; wrong?: number; posting?: number | boolean; earlier?: TastingNote[] }
+
+// How many earlier versions of a waiting note UNDO can step back through.
+const UNDO_STEPS = 5
+// How much of the notes one "show notes" reply carries, leaving room for the line around it.
+const NOTES_PAGE_CHARS = 1_400
+
+/** The notes in pages of about NOTES_PAGE_CHARS, broken at a space where there is one. */
+export function notesPages(notes: string): string[] {
+  const pages: string[] = []
+  let rest = [...notes.trim()]
+  while (rest.length > NOTES_PAGE_CHARS) {
+    const window = rest.slice(0, NOTES_PAGE_CHARS)
+    const space = window.lastIndexOf(' ')
+    const cut = space > NOTES_PAGE_CHARS / 2 ? space : NOTES_PAGE_CHARS
+    pages.push(rest.slice(0, cut).join('').trimEnd())
+    rest = rest.slice(cut)
+    while (rest[0] === ' ') rest.shift()
+  }
+  if (rest.length) pages.push(rest.join(''))
+  return pages
+}
 
 /** The stored value as a note waiting for YES, or null if there isn't one, it expired, or it was cleared. */
 function waiting(value: unknown, now: number): Pending | null {
   const pending = value as { note: unknown; at: number; id?: string } | null
   if (!pending || typeof pending !== 'object' || now - pending.at > PENDING_MINUTES * 60_000 || !isTextNote(pending.note)) return null
-  return { ...(pending as Pending), id: pending.id ?? String(pending.at) }
+  const earlier = Array.isArray((pending as Pending).earlier) ? (pending as Pending).earlier!.filter(isTextNote) : undefined
+  return { ...(pending as Pending), id: pending.id ?? String(pending.at), earlier }
 }
 
 async function waitingNote(deps: SmsDeps): Promise<Pending | null> {
@@ -171,12 +227,14 @@ type YesOutcome =
   | { kind: 'resend'; pending: Pending; code: string }
   | { kind: 'post'; pending: Pending }
 
-type EditOutcome = { kind: 'none' | 'locked' } | { kind: 'error'; error: string } | { kind: 'edited'; note: TastingNote; code: string }
+type UndoOutcome = { kind: 'none' | 'locked' | 'nothing' } | { kind: 'undone'; note: TastingNote; code: string; left: number }
+
+type EditOutcome = { kind: 'none' | 'locked' } | { kind: 'error'; error: string } | { kind: 'edited'; note: TastingNote; code: string; notice: string | null }
 
 const newId = (deps: SmsDeps) => `${deps.now().getTime()}-${Math.random().toString(36).slice(2, 8)}`
 
 const EDIT_HELP =
-  'To change a preview before posting, text just the lines to change, like "price: $$". Use name:, grape: or year: to fix the first line, and leave a label blank to remove it.\n\nLong notes: one text holds about 1,500 characters. Wait for the preview, then text the rest starting with "more:", as many times as you need.'
+  'To change a preview before posting, text just the lines to change, like "price: $$". Use name:, grape: or year: to fix the first line, and leave a label blank to remove it.\n\nLong notes: one text holds about 1,500 characters. Wait for the preview, then text the rest starting with "more:", as many times as you need. "more:" adds to your notes; "notes:" replaces them.\n\nText "show notes" to read your notes in full, and UNDO to take back your last change.'
 
 const LONG_TEXT_LOST =
   'That was long enough that your phone sent it as a picture message, and I couldn’t open it. Send it in parts of about 1,500 characters, starting each extra part with "more:".'
@@ -363,6 +421,43 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
 
   if (command === 'help' || command === 'wine help') return twiml(`Text a tasting note like this (only the first line is required):\n\n${TEXT_TEMPLATE}\n\n${EDIT_HELP}`)
 
+  // UNDO steps the waiting preview back one edit, with a new code like any other change.
+  if (command === 'undo') {
+    const now = deps.now().getTime()
+    const posted = await lastPosted(deps.store)
+    const outcome = await update(deps.store, PENDING, (value): { write?: unknown; result: UndoOutcome } => {
+      const pending = waiting(value, now)
+      if (!pending) return { result: { kind: 'none' } }
+      if (isPosting(pending, now) || posted.id === pending.id) return { result: { kind: 'locked' } }
+      const [note, ...earlier] = pending.earlier ?? []
+      if (!note) return { result: { kind: 'nothing' } }
+      const code = newCode()
+      return { write: { ...pending, note, at: now, code, earlier }, result: { kind: 'undone', note, code, left: earlier.length } }
+    })
+    if (outcome.kind === 'undone') {
+      const notice = outcome.left ? `Undid your last change. You can undo ${outcome.left} more.` : 'Undid your last change. That’s as far back as UNDO goes.'
+      return twiml(preview(outcome.note, outcome.code, 'Updated preview', notice))
+    }
+    if (outcome.kind === 'nothing') return twiml('There’s nothing to undo: the waiting preview hasn’t been changed since it was sent.')
+    return twiml(outcome.kind === 'none' ? NOTHING_WAITING : 'That note is already being posted, so it can’t be changed now.')
+  }
+
+  // "show notes" (or "show notes 2" for the next part) texts back the waiting note's notes in full.
+  const show = command.match(/^(?:show|read)\s+notes(?:\s+(?:part\s+)?(\d+))?$/)
+  if (show) {
+    const pending = await waitingNote(deps)
+    if (!pending) return twiml(NOTHING_WAITING)
+    const notes = typeof pending.note.thoughts === 'string' ? pending.note.thoughts : ''
+    if (!notes.trim()) return twiml('The waiting preview has no notes yet. Add them with "notes:" or "more:".')
+    const pages = notesPages(notes)
+    const part = Number(show[1] ?? 1)
+    if (part < 1 || part > pages.length) return twiml(`Your notes only have ${pages.length} ${pages.length === 1 ? 'part' : 'parts'}.`)
+    const total = notes.length.toLocaleString('en-US')
+    if (pages.length === 1) return twiml(`Your notes (${total} characters):\n\n${pages[0]}`)
+    const next = part < pages.length ? `\n\nText "show notes ${part + 1}" for the next part.` : ''
+    return twiml(`Your notes, part ${part} of ${pages.length} (${total} characters in all):\n\n${pages[part - 1]}${next}`)
+  }
+
   if (command === 'no' || command === 'n') {
     const now = deps.now().getTime()
     // Conditional like every other change to the preview, so a YES claiming it at the same moment can't be undone.
@@ -514,9 +609,13 @@ async function respond(params: Record<string, string>, deps: SmsDeps, seen: Part
       // YES (by someone faking the owner's number) can't ride along on the code for the version she read.
       // Editing also restarts the hour, so a long back-and-forth doesn't expire mid-edit.
       const code = newCode()
-      return { write: { ...pending, note: result.note, at: now, code }, result: { kind: 'edited', note: result.note, code } }
+      const { notice, duplicate } = notesChange(pending.note.thoughts, result.note.thoughts)
+      if (duplicate) return { result: { kind: 'error', error: 'That part is already in your notes, so I didn’t add it again.' } }
+      // The version before this edit is kept, so UNDO can bring it back.
+      const earlier = [pending.note, ...(pending.earlier ?? [])].slice(0, UNDO_STEPS)
+      return { write: { ...pending, note: result.note, at: now, code, earlier }, result: { kind: 'edited', note: result.note, code, notice } }
     })
-    if (outcome.kind === 'edited') return twiml(preview(outcome.note, outcome.code, 'Updated preview'))
+    if (outcome.kind === 'edited') return twiml(preview(outcome.note, outcome.code, 'Updated preview', outcome.notice))
     if (outcome.kind === 'error') return twiml(`${outcome.error} Your preview is unchanged.`)
     return twiml(outcome.kind === 'none' ? NOTHING_WAITING : 'That note is already being posted, so it can’t be changed now. To fix it after, edit src/content/wine.texts.json.')
   }

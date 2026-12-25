@@ -643,11 +643,150 @@ test('"more:" adds to the notes, as many times as needed, and YES posts all of i
   await send('wine: X, Gamay, 2020\nrating: 4\nnotes: First part.')
   const second = await send('More: It was so good because')
   assert.match(second.reply, /^Updated preview/)
-  assert.match(second.reply, /notes: 35 characters, ending “First part. It was so good because”/)
+  assert.match(second.reply, /^Updated preview: X 2020 \(Gamay\)\nAdded 22 characters to your notes\.\n/)
+  assert.match(second.reply, /notes: 35 characters, “First part\. It was so good because”/)
   await send('more: of the fruit.\n\nrating: this line is part of the notes')
   await yes()
   assert.equal(published[0].thoughts, 'First part.\n\nIt was so good because of the fruit.\n\nrating: this line is part of the notes')
   assert.equal(published[0].rating, 4)
+})
+
+test('a long note shows how it starts and how it ends, so a lost opening shows up in the preview', async () => {
+  const { send } = setup()
+  const { reply } = await send(`wine: X, Gamay, 2020\nnotes: I finally got a taste of a New Zealand sauv blanc. ${'Middle. '.repeat(20)}And a taste for the real good stuff :D`)
+  assert.match(reply, /notes: \d+ characters, starting “I finally got a taste of a New…” and ending “…ste for the real good stuff :D”/)
+})
+
+test('"notes:" over notes that are already there says they were replaced, and how to add instead', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: The first half of what I wrote.')
+  const { reply } = await send('notes: The second half.')
+  assert.match(reply, /^Updated preview: X 2020 \(Gamay\)\nYour notes were replaced \(the old ones were 31 characters\)\. To add to notes instead, start the text with &quot;more:&quot;\.\n/)
+  assert.equal(data.get('pending').note.thoughts, 'The second half.')
+  assert.match((await send('notes:')).reply, /\nYour notes were removed \(they were 16 characters\)\.\n/)
+  // A first "notes:" (nothing to lose) and a resend of the same notes with more on the end don't warn.
+  assert.doesNotMatch((await send('notes: Fresh start.')).reply, /replaced|removed/)
+  assert.doesNotMatch((await send('notes: Fresh start. And more.')).reply, /replaced|removed/)
+})
+
+test('a "more:" part that is already in the notes is not added twice', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: The first half.')
+  await send('more: The second half, which is long enough to count.')
+  const { reply } = await send('more: The second half, which is long enough to count.')
+  assert.equal(reply, 'That part is already in your notes, so I didn’t add it again. Your preview is unchanged.')
+  assert.equal(data.get('pending').note.thoughts, 'The first half.\n\nThe second half, which is long enough to count.')
+  // A short phrase that comes up again is just more notes.
+  await send('more: So good.')
+  await send('more: So good.')
+  assert.match(data.get('pending').note.thoughts, /So good\.\n\nSo good\.$/)
+})
+
+test('what happened to the Starborough note: each step now says what it did, and the repeat is refused', async () => {
+  const { send, yes, published } = setup()
+  const first = 'I finally got a taste of a New Zealand sauv blanc!!!! It is zingy but also very fresh.'
+  const second = 'Anyways I just feel like sauv blancs are usually too tart for my taste :D'
+  await send(`wine: Starborough, Sauvignon Blanc, 2025\nnotes: ${first}`)
+  // Sending the second half with "notes:" used to replace the first half without a word.
+  assert.match((await send(`notes: ${second}`)).reply, new RegExp(`Your notes were replaced \\(the old ones were ${first.length} characters\\)`))
+  await send(`notes: ${first}`)
+  assert.match((await send(`more: ${second}`)).reply, new RegExp(`\\nAdded ${second.length} characters to your notes\\.\\n`))
+  assert.match((await send(`more: ${second}`)).reply, /already in your notes/)
+  await yes()
+  assert.equal(published[0].thoughts, `${first}\n\n${second}`)
+})
+
+test('a part ending in a face like :D finishes its paragraph; one ending mid-sentence carries on', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: So good :D')
+  await send('more: Next thought.')
+  await send('more: Then xD')
+  await send('more: After that and')
+  await send('more: the rest.')
+  assert.equal(data.get('pending').note.thoughts, 'So good :D\n\nNext thought.\n\nThen xD\n\nAfter that and the rest.')
+})
+
+test('UNDO brings back notes that "notes:" replaced, with a new code', async () => {
+  const { send, yes, published, code } = setup()
+  await send('wine: X, Gamay, 2020\nnotes: The first half of what I wrote.')
+  await send('notes: The second half.')
+  const before = code()
+  const { reply } = await send('undo')
+  assert.match(reply, /^Updated preview: X 2020 \(Gamay\)\nUndid your last change\. That’s as far back as UNDO goes\.\n/)
+  assert.match(reply, /notes: 31 characters, “The first half of what I wrote\.”/)
+  assert.notEqual(code(), before)
+  assert.match((await send(`YES ${before}`)).reply, /That code doesn’t match the preview/)
+  await yes()
+  assert.equal(published[0].thoughts, 'The first half of what I wrote.')
+  assert.equal('earlier' in published[0], false)
+})
+
+test('UNDO steps back one change at a time, five at most, then says there is nothing left', async () => {
+  const { send, data } = setup()
+  await send('wine: X, Gamay, 2020\nrating: 1')
+  for (const rating of [2, 3, 4, 5]) await send(`rating: ${rating}`)
+  await send('price: $$')
+  await send('price: $$$')
+  assert.equal(data.get('pending').earlier.length, 5)
+  assert.match((await send('UNDO')).reply, /You can undo 4 more\./)
+  assert.equal(data.get('pending').note.price, '$$')
+  await send('undo')
+  assert.equal(data.get('pending').note.price, undefined)
+  assert.equal(data.get('pending').note.rating, 5)
+  await send('Undo.')
+  await send('undo')
+  assert.match((await send('undo')).reply, /That’s as far back as UNDO goes/)
+  // Six edits were made, and the five newest earlier versions were kept, so the first one (rating 1) is gone.
+  assert.equal(data.get('pending').note.rating, 2)
+  assert.match((await send('undo')).reply, /nothing to undo/)
+  assert.equal(data.get('pending').note.rating, 2)
+})
+
+test('UNDO needs a waiting preview that has been changed and is not being posted', async () => {
+  const { send, data } = setup()
+  assert.match((await send('undo')).reply, /nothing waiting/)
+  await send('wine: X, Gamay, 2020')
+  assert.match((await send('undo')).reply, /nothing to undo/)
+  await send('rating: 4')
+  data.set('pending', { ...data.get('pending'), posting: Date.now() })
+  assert.match((await send('undo')).reply, /already being posted/)
+  assert.equal(data.get('pending').note.rating, 4)
+})
+
+test('"show notes" texts the notes back in full, without changing the preview', async () => {
+  const { send, data, code } = setup()
+  assert.match((await send('show notes')).reply, /nothing waiting/)
+  await send('wine: X, Gamay, 2020')
+  assert.match((await send('show notes')).reply, /no notes yet/)
+  await send('notes: So good :D\n\nSecond paragraph.')
+  const before = { note: data.get('pending').note, code: code() }
+  assert.equal((await send('Show notes')).reply, 'Your notes (29 characters):\n\nSo good :D\n\nSecond paragraph.')
+  assert.deepEqual(data.get('pending').note, before.note)
+  assert.equal(code(), before.code)
+})
+
+test('long notes come back in parts that fit in a text, broken between words', async () => {
+  const { send } = setup()
+  const words = Array.from({ length: 500 }, (_, i) => `word${i}`).join(' ')
+  await send(`wine: X, Gamay, 2020\nnotes: ${words}`)
+  const first = (await send('show notes')).reply
+  assert.match(first, /^Your notes, part 1 of 3 \(\d{1,3}(,\d{3})* characters in all\):\n\nword0 word1 /)
+  assert.match(first, /\n\nText &quot;show notes 2&quot; for the next part\.$/)
+  const parts = [first]
+  for (const n of [2, 3]) parts.push((await send(`show notes ${n}`)).reply)
+  for (const part of parts) assert.ok(part.length <= 1600, `part is ${part.length} characters`)
+  assert.doesNotMatch(parts[2], /next part/)
+  const text = parts.map((part) => part.split('\n\n')[1]).join(' ')
+  assert.equal(text, words)
+  assert.match((await send('show notes 4')).reply, /only have 3 parts/)
+})
+
+test('the help text explains "more:", "notes:", "show notes", and UNDO, and still fits in one text', async () => {
+  const { send } = setup()
+  const { reply } = await send('wine help')
+  assert.match(reply, /&quot;more:&quot; adds to your notes; &quot;notes:&quot; replaces them\./)
+  assert.match(reply, /&quot;show notes&quot; to read your notes in full, and UNDO to take back your last change\./)
+  assert.ok(reply.length <= 1600, `help is ${reply.length} characters`)
 })
 
 test('"more:" starts the notes if there are none, and a blank one changes nothing', async () => {
