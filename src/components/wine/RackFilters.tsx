@@ -8,10 +8,10 @@ import { STYLE_LABEL } from './display'
 import FilterGroup from './FilterGroup'
 
 /** The filters behind "More filters": the ones a first look at the rack doesn't need. */
-const MORE: readonly (keyof Filters)[] = ['families', 'bodies', 'grapes', 'worlds', 'countries']
+const MORE: readonly (keyof Filters)[] = ['bodies', 'grapes', 'worlds', 'countries']
 
 /**
- * Filters for the rack. Shelves, style and price are always out; tasting-note families, body, grape, Old vs. New
+ * Filters for the rack. Shelves, style, tasting-note families and price are always out; body, grape, Old vs. New
  * World and country sit behind "More filters", which says how many of them are on. Bottles that don't match fade
  * out in place, so the rack keeps its shape.
  */
@@ -51,6 +51,7 @@ export default function RackFilters({ bottles, filters, active, setFilters }: { 
     <div className="rack-filters" ref={box}>
       <FilterGroup label="Shelves" options={present.shelves} labels={SHELF_LABEL} chosen={filters.shelves} onToggle={toggle('shelves')} />
       <FilterGroup label="Style" options={present.styles} labels={STYLE_LABEL} chosen={filters.styles} onToggle={toggle('styles')} />
+      <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
       <FilterGroup label="Price" options={present.prices} chosen={filters.prices} onToggle={toggle('prices')} />
       {hasMore && (
         <>
@@ -59,7 +60,6 @@ export default function RackFilters({ bottles, filters, active, setFilters }: { 
             {moreOn > 0 && <span className="filter-more-count"> · {moreOn} on</span>}
           </button>
           <div className="filter-more-rows" id={moreId} hidden={!showMore}>
-            <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
             <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
             <FilterGroup label="Grape" options={present.grapes} labels={grapeNames} chosen={filters.grapes} onToggle={toggle('grapes')} />
             <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />

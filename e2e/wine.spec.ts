@@ -47,17 +47,17 @@ test(`filtering by ${style} fades the other bottles, says how many match, and su
   await expect(dimmed(page)).toHaveCount(tastings.length - styleCount)
 })
 
-test('the rack starts with shelves, style and price; More filters opens the rest and counts the ones on', async ({ page }) => {
+test('the rack starts with shelves, style, flavors and price; More filters opens the rest and counts the ones on', async ({ page }) => {
   await open(page, wineUrl())
   const more = page.getByRole('button', { name: /More filters/ })
-  for (const group of ['Shelves', 'Style', 'Price']) await expect(page.getByRole('group', { name: group })).toBeVisible()
-  for (const group of ['Flavors', 'Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toHaveCount(0)
+  for (const group of ['Shelves', 'Style', 'Flavors', 'Price']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  for (const group of ['Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toHaveCount(0)
   await expect(more).toHaveAttribute('aria-expanded', 'false')
 
   await more.click()
   const fewer = page.getByRole('button', { name: /Fewer filters/ })
   await expect(fewer).toHaveAttribute('aria-expanded', 'true')
-  for (const group of ['Flavors', 'Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  for (const group of ['Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toBeVisible()
   const grape = tastings[0].wine!.grape
   await chip(page, 'Grape', grape).click()
   await expect(fewer).toHaveText(/1 on/)
