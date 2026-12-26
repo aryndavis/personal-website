@@ -4,7 +4,7 @@
 // saying what the page is. Used by prerender.mjs.
 
 import { previewTags } from '../src/previewTags.ts'
-import { isWinePath, publicUrl, sections, site, wineDomain, winePostUrl, winePreview } from '../src/site.ts'
+import { isWinePath, movedWinePosts, publicUrl, sections, site, wineDomain, winePostUrl, winePreview } from '../src/site.ts'
 
 export const ORIGIN = site.url
 
@@ -343,6 +343,8 @@ export function wineDomainRules(pages) {
     { from: `${wine}/feed.xml`, to: '/feed-wine.xml', status: '200!' },
     // The feed's file is only meant to be read as genzwithaglass.com/feed.xml.
     moved(`${site.url}/feed-wine.xml`, `${wine}/feed.xml`),
+    // Posts whose address changed (see movedWinePosts).
+    ...movedWinePosts.map(({ from, to }) => moved(`${wine}/${from}`, `${wine}/${to}`)),
     ...wineRewrites(pages),
   ]
 }
