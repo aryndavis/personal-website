@@ -6,7 +6,7 @@ import { educationPosts } from './content/education'
 import { projects, projectsIn } from './content/portfolio'
 import { newestFirst, type Block, type Entry, type Project, type Track, type WineDetails } from './content/types'
 import { winePosts } from './content/wine'
-import { bookshelf, portfolioTracks, projectPath, sections, site, winePreview } from './site'
+import { bookshelf, movedWinePosts, portfolioTracks, projectPath, sections, site, winePreview } from './site'
 
 export interface PageMeta {
   path: string
@@ -153,9 +153,12 @@ export function portfolioRedirects() {
 
 let redirects: Map<string, string> | undefined
 
-/** Where an old project address went, or undefined. */
+/** Where an old project or wine post address went, or undefined. */
 export function movedTo(path: string) {
-  redirects ??= new Map(portfolioRedirects().map(({ from, to }) => [from, to]))
+  redirects ??= new Map([
+    ...portfolioRedirects().map(({ from, to }) => [from, to] as const),
+    ...movedWinePosts.map(({ from, to }) => [`${sections.wine.path}/${from}`, `${sections.wine.path}/${to}`] as const),
+  ])
   return redirects.get(path)
 }
 
