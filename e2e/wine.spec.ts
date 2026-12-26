@@ -78,9 +78,15 @@ test('the rack starts with shelves, style, flavors and price; More filters opens
     }
     const words = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!
     const [arrow, text, count] = [button.firstElementChild!, words, button.lastElementChild!].map(inked)
-    return [text.left - arrow.right, count.left - text.right]
+    // How wide a space is in the button's own font, which differs by computer (Linux draws it narrower than a Mac).
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = getComputedStyle(button).font
+    const space = ctx.measureText('x x').width - ctx.measureText('xx').width
+    return { space, gaps: [text.left - arrow.right, count.left - text.right] }
   })
-  for (const gap of gaps) expect(gap).toBeGreaterThan(2)
+  // A dropped space leaves no gap at all; a kept one is about a space wide.
+  expect(gaps.space).toBeGreaterThan(0)
+  for (const gap of gaps.gaps) expect(gap).toBeGreaterThan(gaps.space / 2)
   // And on a touch screen it's tall enough to tap.
   if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) expect((await fewer.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
