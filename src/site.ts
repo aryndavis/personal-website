@@ -83,6 +83,15 @@ export const sections: Record<SectionKey, { path: string; label: string; file: s
 export const wineDomain = { host: 'genzwithaglass.com', url: 'https://genzwithaglass.com', name: 'Gen Z With A Glass' }
 
 /**
+ * Wine posts whose address changed when their wine's name was fixed (a post's address comes from the wine's name and
+ * vintage). The old address keeps working: genzwithaglass.com sends it to the new one with a 301.
+ */
+export const movedWinePosts: readonly { from: string; to: string }[] = [
+  // Texted as "Frisk, Prickly Riesling, 2026", which read Prickly Riesling (the wine's name) as its grape.
+  { from: 'frisk-2026', to: 'frisk-prickly-riesling-2026' },
+]
+
+/**
  * Gen Z With A Glass's monthly email, sent on Substack. The sign-up box under the rack is a link to the
  * publication's subscribe page, so the site has no form and its CSP keeps form-action 'none'. Set substackUrl to the
  * publication's address; setting it to '' hides the box.
