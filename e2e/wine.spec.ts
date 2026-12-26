@@ -47,6 +47,32 @@ test(`filtering by ${style} fades the other bottles, says how many match, and su
   await expect(dimmed(page)).toHaveCount(tastings.length - styleCount)
 })
 
+test('the rack starts with shelves, style and price; More filters opens the rest and counts the ones on', async ({ page }) => {
+  await open(page, wineUrl())
+  const more = page.getByRole('button', { name: /More filters/ })
+  for (const group of ['Shelves', 'Style', 'Price']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  for (const group of ['Flavors', 'Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toHaveCount(0)
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+
+  await more.click()
+  const fewer = page.getByRole('button', { name: /Fewer filters/ })
+  await expect(fewer).toHaveAttribute('aria-expanded', 'true')
+  for (const group of ['Flavors', 'Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  const grape = tastings[0].wine!.grape
+  await chip(page, 'Grape', grape).click()
+  await expect(fewer).toHaveText(/1 on/)
+
+  // Closed again, the button still says a filter behind it is on, and the rack stays filtered.
+  await fewer.click()
+  await expect(page.getByRole('button', { name: /More filters · 1 on/ })).toBeVisible()
+  await expect(page.locator('.filter-status')).toContainText(grape)
+
+  // A link with one of those filters on opens with them showing.
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Fewer filters · 1 on/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(chip(page, 'Grape', grape)).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('Clear filters shows every bottle again and moves focus to the first filter', async ({ page }) => {
   await open(page, `${wineUrl()}?style=${encodeURIComponent(style)}`)
   await expect(dimmed(page)).toHaveCount(tastings.length - styleCount)
@@ -74,6 +100,8 @@ test('filters from different rows that no bottle has together say so', async ({ 
   expect(other).toBeDefined()
   await open(page, wineUrl())
   await chip(page, 'Style', styleLabel).click()
+  // Grape is one of the extra filters, behind More filters.
+  await page.getByRole('button', { name: 'More filters' }).click()
   await chip(page, 'Grape', other.wine!.grape).click()
   await expect(page.locator('.filter-status')).toHaveText(`No bottles match ${styleLabel}, ${other.wine!.grape}. Try fewer filters.`)
   await expect(dimmed(page)).toHaveCount(tastings.length)

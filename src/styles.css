@@ -1765,6 +1765,40 @@ button.pixel-button:active {
   border-style: dashed;
 }
 
+/* "More filters": a quiet text button that opens the rows a first look doesn't need. */
+.filter-more {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--raspberry);
+  font: 600 12px/1.4 var(--pixel);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.filter-more:hover {
+  text-decoration: underline;
+}
+
+.filter-more:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.filter-more-count {
+  color: var(--ink);
+}
+
+.filter-more-rows {
+  display: grid;
+  gap: 10px;
+}
+
+.filter-more-rows[hidden] {
+  display: none;
+}
+
 .filter-status {
   min-height: 1.3em;
   margin: 0 0 4px;
@@ -2448,6 +2482,7 @@ h1[tabindex='-1']:focus {
   .site-header nav a,
   .filter-chip,
   .filter-clear,
+  .filter-more,
   .post-nav a {
     display: inline-flex;
     align-items: center;
