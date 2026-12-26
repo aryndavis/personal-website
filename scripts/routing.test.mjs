@@ -109,6 +109,16 @@ before(async () => {
 })
 after(() => vite?.close())
 
+test('a renamed wine’s new address is a page, and its old one isn’t, so the 301 is the only way there', async () => {
+  const { movedWinePosts } = await vite.ssrLoadModule('/src/site.ts')
+  const paths = new Set(pages.map((page) => page.path))
+  assert.ok(movedWinePosts.length > 0)
+  for (const { from, to } of movedWinePosts) {
+    assert.ok(paths.has(`/wine/${to}`), to)
+    assert.ok(!paths.has(`/wine/${from}`), from)
+  }
+})
+
 test('every section, post, project and book has exactly one page, under an address the app handles', () => {
   const paths = pages.map((page) => page.path)
   assert.equal(new Set(paths).size, paths.length, 'no two pages share an address')
@@ -160,6 +170,7 @@ test('old and wrong-track project addresses redirect to the project’s page', a
   assert.equal(movedTo('/portfolio/aryns-closet'), '/portfolio/software/aryns-closet')
   assert.equal(movedTo('/portfolio/curriculum/aryns-closet'), '/portfolio/software/aryns-closet', 'a project under the wrong track')
   assert.equal(movedTo('/portfolio/made-space-hand-sewing'), '/portfolio/curriculum', 'a retired project opens its track')
+  assert.equal(movedTo('/wine/frisk-2026'), '/wine/frisk-prickly-riesling-2026', 'a renamed wine’s old address opens its post')
   assert.equal(movedTo('/portfolio/curriculum'), undefined)
   assert.equal(movedTo('/portfolio/software/aryns-closet'), undefined)
   assert.equal(redirectsFile([{ from: '/a', to: '/b/a' }]), '/a /b/a 301\n')
@@ -434,6 +445,8 @@ test('genzwithaglass.com serves every wine page, and the wine blog’s old addre
   }
   // Files (the app's scripts, images, PDFs) are served on both domains: no rule catches them.
   for (const prefix of ['assets', 'images', 'files', 'fonts']) assert.ok(!rules.some((rule) => rule.from.startsWith(`https://genzwithaglass.com/${prefix}`)), prefix)
+  // A post whose wine was renamed keeps its old address, sent on to the new one.
+  check('https://genzwithaglass.com/frisk-2026', moved('https://genzwithaglass.com/frisk-prickly-riesling-2026'))
   // Nothing sends a genzwithaglass.com wine page back to arynlynn.com.
   assert.ok(!rules.some((rule) => rule.from.startsWith('https://genzwithaglass.com/') && rule.to.startsWith('https://arynlynn.com/wine')))
   assert.equal(wineRobots(), 'User-agent: *\nAllow: /\n\nSitemap: https://genzwithaglass.com/sitemap.xml\n')
