@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { WinePost } from '../../content/types'
 import {
   BODIES, BODY_LABEL, bodyGroup, countryOf, FAMILIES, FAMILY_LABEL, familiesOf, grapeKey, matches, NO_FILTERS, PRICES, SHELF_LABEL, SHELVES, STYLES,
@@ -7,12 +7,20 @@ import {
 import { STYLE_LABEL } from './display'
 import FilterGroup from './FilterGroup'
 
+/** The filters behind "More filters": the ones a first look at the rack doesn't need. */
+const MORE: readonly (keyof Filters)[] = ['bodies', 'grapes', 'worlds', 'countries']
+
 /**
- * Filters for the rack: shelves, style, tasting-note families, body, grape, Old vs. New World, country and price.
- * Bottles that don't match fade out in place, so the rack keeps its shape.
+ * Filters for the rack. Shelves, style, tasting-note families and price are always out; body, grape, Old vs. New
+ * World and country sit behind "More filters", which says how many of them are on. Bottles that don't match fade
+ * out in place, so the rack keeps its shape.
  */
 export default function RackFilters({ bottles, filters, active, setFilters }: { bottles: WinePost[]; filters: Filters; active: boolean; setFilters: (filters: Filters) => void }) {
   const box = useRef<HTMLDivElement>(null)
+  const moreId = useId()
+  const moreOn = MORE.reduce((count, kind) => count + filters[kind].length, 0)
+  // A link with one of the extra filters already on opens with them showing, so the choice is visible.
+  const [showMore, setShowMore] = useState(moreOn > 0)
   const wines = bottles.map((post) => post.wine!)
   // Each grape once, named the way its first bottle spells it.
   const grapeNames: Record<string, string> = {}
@@ -27,6 +35,7 @@ export default function RackFilters({ bottles, filters, active, setFilters }: { 
     worlds: WORLDS.filter((world) => wines.some((wine) => worldOf(wine.region) === world)),
     prices: PRICES.filter((price) => wines.some((wine) => wine.price === price)),
   }
+  const hasMore = MORE.some((kind) => present[kind].length > 0)
   const toggle =
     <K extends keyof Filters>(kind: K) =>
     (option: Filters[K][number]) => {
@@ -43,11 +52,21 @@ export default function RackFilters({ bottles, filters, active, setFilters }: { 
       <FilterGroup label="Shelves" options={present.shelves} labels={SHELF_LABEL} chosen={filters.shelves} onToggle={toggle('shelves')} />
       <FilterGroup label="Style" options={present.styles} labels={STYLE_LABEL} chosen={filters.styles} onToggle={toggle('styles')} />
       <FilterGroup label="Flavors" options={present.families} labels={FAMILY_LABEL} chosen={filters.families} onToggle={toggle('families')} />
-      <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
-      <FilterGroup label="Grape" options={present.grapes} labels={grapeNames} chosen={filters.grapes} onToggle={toggle('grapes')} />
-      <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />
-      <FilterGroup label="Country" options={present.countries} chosen={filters.countries} onToggle={toggle('countries')} />
       <FilterGroup label="Price" options={present.prices} chosen={filters.prices} onToggle={toggle('prices')} />
+      {hasMore && (
+        <>
+          <button type="button" className="filter-more" aria-expanded={showMore} aria-controls={moreId} onClick={() => setShowMore(!showMore)}>
+            <span aria-hidden="true">{showMore ? '▾' : '▸'}</span> {showMore ? 'Fewer filters' : 'More filters'}
+            {moreOn > 0 && <span className="filter-more-count"> · {moreOn} on</span>}
+          </button>
+          <div className="filter-more-rows" id={moreId} hidden={!showMore}>
+            <FilterGroup label="Body" options={present.bodies} labels={BODY_LABEL} chosen={filters.bodies} onToggle={toggle('bodies')} />
+            <FilterGroup label="Grape" options={present.grapes} labels={grapeNames} chosen={filters.grapes} onToggle={toggle('grapes')} />
+            <FilterGroup label="Region" options={present.worlds} labels={WORLD_LABEL} chosen={filters.worlds} onToggle={toggle('worlds')} />
+            <FilterGroup label="Country" options={present.countries} chosen={filters.countries} onToggle={toggle('countries')} />
+          </div>
+        </>
+      )}
       {active && (
         <button type="button" className="filter-clear" onClick={clear}>
           Clear filters

@@ -47,6 +47,60 @@ test(`filtering by ${style} fades the other bottles, says how many match, and su
   await expect(dimmed(page)).toHaveCount(tastings.length - styleCount)
 })
 
+test('the rack starts with shelves, style, flavors and price; More filters opens the rest and counts the ones on', async ({ page }) => {
+  await open(page, wineUrl())
+  const more = page.getByRole('button', { name: /More filters/ })
+  for (const group of ['Shelves', 'Style', 'Flavors', 'Price']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  for (const group of ['Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toHaveCount(0)
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+
+  await more.click()
+  const fewer = page.getByRole('button', { name: /Fewer filters/ })
+  await expect(fewer).toHaveAttribute('aria-expanded', 'true')
+  for (const group of ['Body', 'Grape', 'Region', 'Country']) await expect(page.getByRole('group', { name: group })).toBeVisible()
+  const grape = tastings[0].wine!.grape
+  await chip(page, 'Grape', grape).click()
+  await expect(fewer).toHaveText(/1 on/)
+  // The arrow, the words and the count keep a space between them, on phones too (where the button is a flex box).
+  const gaps = await fewer.evaluate((button) => {
+    // Where the visible characters of a piece of the label sit, leaving out its spaces. A piece can be several
+    // text nodes (React splits " · {count} on"), so this spans from the first visible character to the last.
+    const inked = (node: Node) => {
+      const texts: Text[] = []
+      if (node.nodeType === Node.TEXT_NODE) texts.push(node as Text)
+      else for (const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); walker.nextNode(); ) texts.push(walker.currentNode as Text)
+      const visible = texts.filter((text) => text.data.trim())
+      const [first, last] = [visible[0], visible[visible.length - 1]]
+      const range = document.createRange()
+      range.setStart(first, first.data.search(/\S/))
+      range.setEnd(last, last.data.trimEnd().length)
+      return range.getBoundingClientRect()
+    }
+    const words = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!
+    const [arrow, text, count] = [button.firstElementChild!, words, button.lastElementChild!].map(inked)
+    // How wide a space is in the button's own font, which differs by computer (Linux draws it narrower than a Mac).
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = getComputedStyle(button).font
+    const space = ctx.measureText('x x').width - ctx.measureText('xx').width
+    return { space, gaps: [text.left - arrow.right, count.left - text.right] }
+  })
+  // A dropped space leaves no gap at all; a kept one is about a space wide.
+  expect(gaps.space).toBeGreaterThan(0)
+  for (const gap of gaps.gaps) expect(gap).toBeGreaterThan(gaps.space / 2)
+  // And on a touch screen it's tall enough to tap.
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) expect((await fewer.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  // Closed again, the button still says a filter behind it is on, and the rack stays filtered.
+  await fewer.click()
+  await expect(page.getByRole('button', { name: /More filters · 1 on/ })).toBeVisible()
+  await expect(page.locator('.filter-status')).toContainText(grape)
+
+  // A link with one of those filters on opens with them showing.
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Fewer filters · 1 on/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(chip(page, 'Grape', grape)).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('Clear filters shows every bottle again and moves focus to the first filter', async ({ page }) => {
   await open(page, `${wineUrl()}?style=${encodeURIComponent(style)}`)
   await expect(dimmed(page)).toHaveCount(tastings.length - styleCount)
@@ -74,6 +128,8 @@ test('filters from different rows that no bottle has together say so', async ({ 
   expect(other).toBeDefined()
   await open(page, wineUrl())
   await chip(page, 'Style', styleLabel).click()
+  // Grape is one of the extra filters, behind More filters.
+  await page.getByRole('button', { name: 'More filters' }).click()
   await chip(page, 'Grape', other.wine!.grape).click()
   await expect(page.locator('.filter-status')).toHaveText(`No bottles match ${styleLabel}, ${other.wine!.grape}. Try fewer filters.`)
   await expect(dimmed(page)).toHaveCount(tastings.length)
