@@ -2482,11 +2482,15 @@ h1[tabindex='-1']:focus {
   .site-header nav a,
   .filter-chip,
   .filter-clear,
-  .filter-more,
   .post-nav a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  /* Tall enough to tap, with padding rather than a flex box, which would drop the spaces in its label. */
+  .filter-more {
+    padding-block: 14px;
   }
 
   /* Wide enough apart that neighbouring hit areas don't overlap (a tap meant for minimize can't close). */

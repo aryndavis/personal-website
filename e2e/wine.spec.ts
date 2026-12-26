@@ -61,6 +61,28 @@ test('the rack starts with shelves, style, flavors and price; More filters opens
   const grape = tastings[0].wine!.grape
   await chip(page, 'Grape', grape).click()
   await expect(fewer).toHaveText(/1 on/)
+  // The arrow, the words and the count keep a space between them, on phones too (where the button is a flex box).
+  const gaps = await fewer.evaluate((button) => {
+    // Where the visible characters of a piece of the label sit, leaving out its spaces. A piece can be several
+    // text nodes (React splits " · {count} on"), so this spans from the first visible character to the last.
+    const inked = (node: Node) => {
+      const texts: Text[] = []
+      if (node.nodeType === Node.TEXT_NODE) texts.push(node as Text)
+      else for (const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); walker.nextNode(); ) texts.push(walker.currentNode as Text)
+      const visible = texts.filter((text) => text.data.trim())
+      const [first, last] = [visible[0], visible[visible.length - 1]]
+      const range = document.createRange()
+      range.setStart(first, first.data.search(/\S/))
+      range.setEnd(last, last.data.trimEnd().length)
+      return range.getBoundingClientRect()
+    }
+    const words = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!
+    const [arrow, text, count] = [button.firstElementChild!, words, button.lastElementChild!].map(inked)
+    return [text.left - arrow.right, count.left - text.right]
+  })
+  for (const gap of gaps) expect(gap).toBeGreaterThan(2)
+  // And on a touch screen it's tall enough to tap.
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) expect((await fewer.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
   // Closed again, the button still says a filter behind it is on, and the rack stays filtered.
   await fewer.click()
