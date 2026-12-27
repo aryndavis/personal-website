@@ -1,6 +1,7 @@
 // Gen Z With A Glass as a reader uses it: the rack of bottles, the filters, a bottle's tasting card, the guides,
-// the cellar list, the RSS feed, and the newsletter link. Expected counts come from the wine content itself.
+// the cellar list, the globe of where the bottles are from, the RSS feed, and the newsletter link. Expected counts come from the wine content itself.
 import { winePosts } from '../src/content/wine'
+import { pinsFor } from '../src/content/winePlaces'
 import { expect, markPage, open, stillSamePage, test, wineUrl, WINE } from './fixtures'
 
 const tastings = winePosts.filter((post) => post.kind === 'tasting' && post.wine)
@@ -214,4 +215,74 @@ test('wine pages load nothing from arynlynn.com, which genzwithaglass.com’s se
       .filter((url) => !/^<link\b[^>]*rel="(canonical|alternate)"/.test(url))
     expect(loads, address).toEqual([])
   }
+})
+
+// The globe under the cellar. Its pins come from the same content, so the expected places are worked out here.
+const pins = pinsFor(tastings)
+const placeLabel = (pin: (typeof pins)[number]) => (pin.name === pin.country ? pin.country : `${pin.name}, ${pin.country}`)
+/** The globe's pixels, as one string, to compare two moments. */
+const globePixels = (page: import('@playwright/test').Page) =>
+  page.locator('.globe-canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+/** How many pixels of the picked heart's yellow (--yellow) the globe shows. */
+const yellowPixels = (page: import('@playwright/test').Page) =>
+  page.locator('.globe-canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 209 && data[i + 2] === 102) count++
+    return count
+  })
+
+test('under the cellar, a globe lists every place a bottle came from, and picking one turns to it and links its wines', async ({ page }) => {
+  await open(page, wineUrl())
+  const globe = page.locator('.wine-globe')
+  // It only spins while it's on screen, so scroll to it.
+  await globe.scrollIntoViewIfNeeded()
+  await expect(globe.getByRole('heading', { name: 'Where my wines are from' })).toBeVisible()
+  // It comes right after the cellar list.
+  expect(await page.locator('.archive + .wine-globe').count()).toBe(1)
+  const countries = new Set(pins.map((pin) => pin.country)).size
+  await expect(globe.locator('.globe-count')).toHaveText(`${tastings.length} bottles from ${pins.length} places in ${countries} countries`)
+  const places = globe.getByRole('list', { name: 'Places' }).getByRole('button')
+  await expect(places).toHaveText(pins.map(placeLabel))
+  await expect(globe.getByRole('img', { name: /^A globe with a heart on each place: / })).toBeVisible()
+
+  // It spins until a place is picked. No heart is yellow yet.
+  const spin = globe.getByRole('button', { name: /Pause/ })
+  await expect(spin).toHaveAttribute('aria-pressed', 'true')
+  const before = await globePixels(page)
+  await expect.poll(() => globePixels(page)).not.toBe(before)
+  expect(await yellowPixels(page)).toBe(0)
+
+  // Pick the place with the most bottles (the first, if they tie).
+  const most = pins.reduce((best, pin, i) => (pin.posts.length > pins[best].posts.length ? i : best), 0)
+  await places.nth(most).click()
+  await expect(places.nth(most)).toHaveAttribute('aria-pressed', 'true')
+  await expect(globe.getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
+  await expect(globe.locator('.globe-picked')).toHaveText(`From ${placeLabel(pins[most])}: ${pins[most].posts.map((post) => post.title).join(', ')}`)
+  // The globe turns the place to face you, drawn as a yellow heart, then holds still.
+  await expect.poll(() => yellowPixels(page)).toBeGreaterThan(10)
+  await expect.poll(async () => (await globePixels(page)) === (await globePixels(page))).toBe(true)
+
+  // Its wine opens from the link.
+  const post = pins[most].posts[0]
+  await globe.locator('.globe-picked').getByRole('link', { name: post.title }).click()
+  await expect(page).toHaveURL(wineUrl(post.slug))
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('the globe stays still for people who turn off motion, and Pause stops it for everyone else', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, wineUrl())
+  await page.locator('.wine-globe').scrollIntoViewIfNeeded()
+  const first = await globePixels(page)
+  await page.waitForTimeout(700)
+  expect(await globePixels(page)).toBe(first)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect.poll(() => globePixels(page)).not.toBe(first)
+  await page.locator('.wine-globe').getByRole('button', { name: /Pause/ }).click()
+  await expect(page.locator('.wine-globe').getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
+  const paused = await globePixels(page)
+  await page.waitForTimeout(700)
+  expect(await globePixels(page)).toBe(paused)
 })
