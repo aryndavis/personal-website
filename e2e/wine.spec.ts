@@ -1,6 +1,7 @@
 // Gen Z With A Glass as a reader uses it: the rack of bottles, the filters, a bottle's tasting card, the guides,
 // the cellar list, the globe of where the bottles are from, the RSS feed, and the newsletter link. Expected counts come from the wine content itself.
 import { winePosts } from '../src/content/wine'
+import { googleEarthUrl, VINEYARDS } from '../src/content/vineyards'
 import { pinsFor } from '../src/content/winePlaces'
 import { expect, markPage, open, stillSamePage, test, wineUrl, WINE } from './fixtures'
 
@@ -258,14 +259,30 @@ test('under the cellar, a globe lists every place a bottle came from, and pickin
   await places.nth(most).click()
   await expect(places.nth(most)).toHaveAttribute('aria-pressed', 'true')
   await expect(globe.getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
-  await expect(globe.locator('.globe-picked')).toHaveText(`From ${placeLabel(pins[most])}: ${pins[most].posts.map((post) => post.title).join(', ')}`)
+  const picked = globe.locator('.globe-picked')
+  await expect(picked.locator('p').first()).toHaveText(`From ${placeLabel(pins[most])}:`)
+  await expect(picked.locator('.globe-wines > li > a')).toHaveText(pins[most].posts.map((post) => post.title))
+  // Each wine with a known vineyard says whether it's the wine's own or one nearby, and links to Google Earth there.
+  for (const [i, post] of pins[most].posts.entries()) {
+    const vineyard = VINEYARDS[post.slug]
+    const item = picked.locator('.globe-wines > li').nth(i)
+    if (!vineyard) {
+      await expect(item.locator('.globe-vineyard')).toHaveCount(0)
+      continue
+    }
+    await expect(item.locator('.globe-vineyard')).toContainText(`${vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}${vineyard.name}`)
+    const earth = item.getByRole('link', { name: 'See it on Google Earth ↗' })
+    await expect(earth).toHaveAttribute('href', googleEarthUrl(vineyard))
+    await expect(earth).toHaveAttribute('target', '_blank')
+    await expect(earth).toHaveAttribute('rel', 'noopener noreferrer')
+  }
   // The globe turns the place to face you, drawn as a yellow heart, then holds still.
   await expect.poll(() => yellowPixels(page)).toBeGreaterThan(10)
   await expect.poll(async () => (await globePixels(page)) === (await globePixels(page))).toBe(true)
 
   // Its wine opens from the link.
   const post = pins[most].posts[0]
-  await globe.locator('.globe-picked').getByRole('link', { name: post.title }).click()
+  await picked.getByRole('link', { name: post.title }).click()
   await expect(page).toHaveURL(wineUrl(post.slug))
   await expect(page.getByRole('dialog')).toBeVisible()
 })

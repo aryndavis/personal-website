@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { WinePost } from '../../content/types'
+import { googleEarthUrl, VINEYARDS } from '../../content/vineyards'
 import { pinsFor, type Pin } from '../../content/winePlaces'
 import PixelWindow from '../PixelWindow'
 import { postLink } from './display'
@@ -193,21 +194,35 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
               </li>
             ))}
           </ul>
-          <p className="globe-picked" aria-live="polite">
+          <div className="globe-picked" aria-live="polite">
             {chosen ? (
               <>
-                From {chosen.name === chosen.country ? chosen.country : `${chosen.name}, ${chosen.country}`}:{' '}
-                {chosen.posts.map((post, i) => (
-                  <span key={post.slug}>
-                    {i > 0 && ', '}
-                    <a href={postLink(post)}>{post.title}</a>
-                  </span>
-                ))}
+                <p>From {chosen.name === chosen.country ? chosen.country : `${chosen.name}, ${chosen.country}`}:</p>
+                <ul className="globe-wines">
+                  {chosen.posts.map((post) => {
+                    const vineyard = VINEYARDS[post.slug]
+                    return (
+                      <li key={post.slug}>
+                        <a href={postLink(post)}>{post.title}</a>
+                        {vineyard && (
+                          <p className="globe-vineyard">
+                            {vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}
+                            {vineyard.name}
+                            {!vineyard.exact && ' (the exact one isn’t published)'}.{' '}
+                            <a href={googleEarthUrl(vineyard)} target="_blank" rel="noopener noreferrer">
+                              See it on Google Earth ↗
+                            </a>
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
               </>
             ) : (
-              'Pick a place to spin the globe there and see what I tried.'
+              <p>Pick a place to spin the globe there and see what I tried.</p>
             )}
-          </p>
+          </div>
         </div>
       </div>
     </PixelWindow>

@@ -102,3 +102,21 @@ test('no row of the land grid is far more land than the rows beside it', () => {
     assert.ok(spike < 20, `row ${r} (${90 - r * 2}°) has ${spike} more land cells than its neighbors`)
   }
 })
+
+test('every vineyard belongs to a bottle on the rack, sits near that bottle’s place, and links to Google Earth there', async () => {
+  const { VINEYARDS, googleEarthUrl } = await import('../src/content/vineyards.ts')
+  const bottles = new Map(winePosts.filter((post) => post.kind === 'tasting' && post.wine).map((post) => [post.slug, post]))
+  for (const [slug, vineyard] of Object.entries(VINEYARDS)) {
+    const post = bottles.get(slug)
+    assert.ok(post, `${slug} isn't a tasting note`)
+    // A vineyard is in the same part of the world as the region the note names (within about 600 km).
+    const place = placeOf(post.wine.region)
+    const km = Math.hypot(vineyard.lat - place.lat, (vineyard.lon - place.lon) * Math.cos((place.lat * Math.PI) / 180)) * 111
+    assert.ok(km < 600, `${slug} is ${Math.round(km)} km from ${place.name}`)
+    assert.equal(typeof vineyard.exact, 'boolean')
+  }
+  assert.equal(
+    googleEarthUrl({ name: 'x', lat: 46.22917, lon: 7.34121, exact: false }),
+    'https://earth.google.com/web/@46.22917,7.34121,0a,1800d,35y,0h,60t,0r',
+  )
+})
