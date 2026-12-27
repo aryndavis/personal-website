@@ -42,6 +42,45 @@ test('Back and Forward move between sections', async ({ page }) => {
   await expect(page.locator('.note-board')).toBeVisible()
 })
 
+test('at phone widths the menu sits two links to a row, in order, and on touch screens each is tall enough to tap', async ({
+  page,
+}) => {
+  const rows = async () => {
+    const boxes = await menu(page).getByRole('link').evaluateAll((links) =>
+      links.map((a) => {
+        const r = a.getBoundingClientRect()
+        // How many lines the name's text takes up (the ▸ marker isn't part of the text).
+        const range = document.createRange()
+        range.selectNodeContents(a)
+        const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size
+        return { name: a.textContent!.trim(), top: r.top, left: r.left, right: r.right, height: r.height, lines }
+      }),
+    )
+    const tops = [...new Set(boxes.map((b) => Math.round(b.top)))]
+    return { boxes, rows: tops.map((top) => boxes.filter((b) => Math.round(b.top) === top).map((b) => b.name)) }
+  }
+  await open(page, '/')
+  const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+  // The iPhone 15, then the narrowest phone still in use (320px), where the longest names must still fit.
+  for (const width of [393, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const { boxes, rows: lines } = await rows()
+    expect(lines).toEqual([
+      ['About me', 'Portfolio'],
+      ['Education blog', 'Engineering notes'],
+      ['Gen Z With A Glass', 'Bookshelf'],
+    ])
+    for (const b of boxes) {
+      if (touch) expect(b.height, b.name).toBeGreaterThanOrEqual(44)
+      expect(b.lines, `${b.name} at ${width}px`).toBe(1)
+      expect(b.right, b.name).toBeLessThanOrEqual(width)
+    }
+    // A real gap between the columns, so neighbors can't be tapped by mistake.
+    const leftColumnEnd = Math.max(...boxes.filter((_, i) => i % 2 === 0).map((b) => b.right))
+    expect(boxes[1].left - leftColumnEnd).toBeGreaterThanOrEqual(14)
+  }
+})
+
 test('the wordmark goes home and "Say hello" opens an email', async ({ page }) => {
   await open(page, '/bookshelf')
   await expect(page.getByRole('link', { name: 'Say hello' })).toHaveAttribute('href', 'mailto:hello@arynlynn.com')
