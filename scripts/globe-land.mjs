@@ -77,13 +77,12 @@ export function isLandCell(polygons, row, col) {
 export function landGrid(polygons) {
   const bits = new Uint8Array(Math.ceil((COLS * ROWS) / 8))
   let count = 0
-  for (let row = 0; row < ROWS; row++) {
-    for (let col = 0; col < COLS; col++) {
-      if (!isLandCell(polygons, row, col)) continue
-      const i = row * COLS + col
-      bits[i >> 3] |= 1 << (i & 7)
-      count++
-    }
+  // Cells are numbered row by row. (A fixed list of numbers, not a counting loop, so mutation testing can't turn it
+  // into one that never ends.)
+  for (const i of Array(COLS * ROWS).keys()) {
+    if (!isLandCell(polygons, Math.floor(i / COLS), i % COLS)) continue
+    bits[i >> 3] |= 1 << (i & 7)
+    count++
   }
   return { bits, count }
 }

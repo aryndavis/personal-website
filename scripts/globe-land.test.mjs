@@ -101,14 +101,18 @@ test('the grid marks exactly the cells inside the land, and generate writes it t
   const set = []
   for (let i = 0; i < COLS * ROWS; i++) if ((bits[i >> 3] >> (i & 7)) & 1) set.push([Math.floor(i / COLS), i % COLS])
   const expected = [40, 41, 42, 43, 44].flatMap((row) => [90, 91, 92, 93, 94].map((col) => [row, col]))
-  assert.deepEqual(set, expected)
+  // Counts first: a wrong grid can mark thousands of cells, and a failed deepEqual on a list that long makes Node
+  // build a diff gigabytes big before it reports (enough to sink a CI machine during mutation testing).
   assert.equal(count, 25)
+  assert.equal(set.length, 25)
+  assert.deepEqual(set, expected)
   // Land against 180°W fills the first columns and nothing past the last, so it can't spill into the next row.
   const west = landGrid([[[[-180, 0], [-176, 0], [-176, 4], [-180, 4]]]])
   const westSet = []
   for (let i = 0; i < COLS * ROWS; i++) if ((west.bits[i >> 3] >> (i & 7)) & 1) westSet.push([Math.floor(i / COLS), i % COLS])
-  assert.deepEqual(westSet, [[43, 0], [43, 1], [44, 0], [44, 1]])
   assert.equal(west.count, 4)
+  assert.equal(westSet.length, 4)
+  assert.deepEqual(westSet, [[43, 0], [43, 1], [44, 0], [44, 1]])
 
   const written = []
   const logged = []
