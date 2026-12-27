@@ -82,11 +82,13 @@ test('the land grid has land where land is, and sea where sea is', () => {
   const land = [
     ['Paris', 48.86, 2.35], ['Mosel', 49.92, 7.05], ['Kakheti', 41.92, 45.83], ['Hebei', 38.04, 114.51],
     ['central Australia', -25.3, 133.8], ['New Zealand', -41.3, 174.0], ['Kansas', 39.8, -98.6], ['Brazil', -14.2, -51.9],
+    // Antarctica reaches the pole, though Natural Earth's outline of it doesn't.
+    ['South Pole', -89.5, 0], ['by the South Pole', -87, 120],
   ]
   const sea = [
     ['mid-Pacific', 0, -150], ['mid-Atlantic', 30, -40], ['Indian Ocean', -30, 80], ['Tasman Sea', -38, 160],
     // The rows where Russia's far east and Fiji cross the 180° line were once read as land all the way across.
-    ['North Atlantic at 70°N', 70, -10], ['Pacific at 16°S', -16, -140],
+    ['North Atlantic at 70°N', 70, -10], ['Pacific at 16°S', -16, -140], ['North Pole', 89.5, 0],
   ]
   for (const [name, lat, lon] of land) assert.ok(isLand(lat, lon), `${name} should be land`)
   for (const [name, lat, lon] of sea) assert.ok(!isLand(lat, lon), `${name} should be sea`)
@@ -188,14 +190,22 @@ test('a tap picks the heart drawn on top where it lands, and tapping the picked 
   }
 })
 
-test('two places that share a heart can both be reached by tapping it twice', () => {
+test('places that share a heart can all be reached by tapping it again and again', () => {
+  const valais = { lat: 46.23, lon: 7.36 }
   const barolo = { lat: 44.61, lon: 7.94 }
   const masserano = { lat: 45.6, lon: 8.22 }
-  const places = [barolo, masserano]
+  const places = [valais, barolo, masserano]
   const a = heartMiddle(barolo.lat, barolo.lon, 10, 18, CENTER, RADIUS)
-  assert.deepEqual(a, heartMiddle(masserano.lat, masserano.lon, 10, 18, CENTER, RADIUS), 'they share a heart at this view')
-  // Masserano is drawn on top, so the first tap picks it; tapping it again picks Barolo, and again Masserano.
-  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS), 1)
-  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS, 1), 0)
-  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS, 0), 1)
+  assert.deepEqual(a, heartMiddle(masserano.lat, masserano.lon, 10, 18, CENTER, RADIUS), 'Barolo and Masserano share a heart here')
+  const tap = (picked) => heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS, picked)
+  // All three cover this spot.
+  assert.equal(new Set([0, 1, 2].map(tap)).size, 3)
+  // Nothing picked: the top heart, Masserano (drawn last). Then each tap moves on in list order and comes round again.
+  assert.equal(tap(-1), 2)
+  assert.equal(tap(2), 0)
+  assert.equal(tap(0), 1)
+  assert.equal(tap(1), 2)
+  // A picked place that isn't under the tap doesn't count: the top heart there wins.
+  const far = { lat: -41.5, lon: 173.9 }
+  assert.equal(heartAt([...places, far], a.x, a.y, 10, 18, CENTER, RADIUS, 3), 2)
 })

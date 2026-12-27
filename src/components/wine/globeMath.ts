@@ -49,8 +49,9 @@ export const drawOrder = (count: number, picked: number) => [...Array(count).key
 
 /**
  * Which place's heart is under a point on the canvas, or -1 for none. A heart drawn under the point wins, the
- * top one first, as it's seen. Tapping the picked heart again gives the one hidden under it, so places close enough
- * to share a heart can all be reached. Otherwise the nearest heart within `reach` pixels, for a tap that just misses.
+ * top one first, as it's seen. Tapping the picked heart again moves on to the next heart under the point (in list
+ * order, round and back to the first), so places close enough to share a heart can all be reached by tapping it
+ * again. Otherwise the nearest heart within `reach` pixels, for a tap that just misses.
  */
 export function heartAt(
   places: { lat: number; lon: number }[],
@@ -71,7 +72,11 @@ export function heartAt(
     const cell = HEART[Math.floor(py) - (middle.y - 3)]?.[Math.floor(px) - (middle.x - 3.5)]
     return cell !== undefined && cell !== '.'
   })
-  if (under.length) return under[0] === picked && under.length > 1 ? under[1] : under[0]
+  if (under.includes(picked)) {
+    const stack = [...under].sort((a, b) => a - b)
+    return stack[(stack.indexOf(picked) + 1) % stack.length]
+  }
+  if (under.length) return under[0]
   let best = -1
   let bestDistance = reach
   for (const i of topFirst) {

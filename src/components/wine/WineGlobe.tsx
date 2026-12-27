@@ -126,6 +126,8 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const spinning = choice ?? !reduced
   // The drawing loop reads the picked place from here, so picking one doesn't restart it.
   const pickedRef = useRef(picked)
+  // Starts the drawing loop again after it has gone to sleep.
+  const wake = useRef(() => {})
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -135,8 +137,13 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
     let last = performance.now()
     let onScreen = true
     let drawn = ''
-    const seen = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting))
+    const seen = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+      wake.current()
+    })
     seen.observe(ctx.canvas)
+    const visible = () => wake.current()
+    document.addEventListener('visibilitychange', visible)
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
@@ -151,27 +158,38 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
         v.tilt = ease(v.tilt, TILT)
         if (!v.dragging && onScreen && !document.hidden) v.lon -= SPIN * dt
       }
-      // Only draw when something moved or the pick changed, so a still globe costs nothing.
+      // Only draw when something moved or the pick changed.
       const scene = `${v.lon},${v.tilt},${pickedRef.current}`
       if (onScreen && scene !== drawn) {
         draw(ctx, v.lon, v.tilt, pins, pickedRef.current)
         drawn = scene
       }
+      // Keep going while something can move; otherwise sleep until a pick, a drag, or the globe coming back into view.
+      const moving = v.target || v.dragging || (spinning && onScreen && !document.hidden)
+      frame = moving ? requestAnimationFrame(tick) : 0
+    }
+    wake.current = () => {
+      if (frame) return
+      last = performance.now()
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(frame)
       seen.disconnect()
+      document.removeEventListener('visibilitychange', visible)
+      wake.current = () => {}
     }
   }, [pins, spinning])
 
-  const pick = (i: number) => {
+  /** Pick a place. From its button, the globe turns to face it; from its heart, it's already in view and stays put. */
+  const pick = (i: number, turn = true) => {
     setPicked(i)
     pickedRef.current = i
     setChoice(false)
     // Turn the place to the middle, and tilt toward it (not all the way, so the globe still looks like a globe).
-    view.current.target = { lon: turnToward(view.current.lon, pins[i].lon), tilt: Math.max(-45, Math.min(55, pins[i].lat)) }
+    if (turn) view.current.target = { lon: turnToward(view.current.lon, pins[i].lon), tilt: Math.max(-45, Math.min(55, pins[i].lat)) }
+    wake.current()
   }
 
   /** The heart under the pointer, if any. */
@@ -186,7 +204,8 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   // Vertical drags are left to the page, so it still scrolls on phones.
   // One pointer at a time: a second finger is ignored until the first lifts.
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (view.current.dragging) return
+    // The main button only, so a right-click opens the menu without picking anything.
+    if (view.current.dragging || e.button !== 0) return
     view.current.dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: view.current.lon, heart: heartUnder(e) }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -202,12 +221,13 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
     view.current.target = undefined
     const width = e.currentTarget.getBoundingClientRect().width
     view.current.lon = drag.lon - ((e.clientX - drag.x) / width) * 180
+    wake.current()
   }
   const up = (e: PointerEvent<HTMLCanvasElement>) => {
     const drag = view.current.dragging
     if (!drag || e.pointerId !== drag.id) return
     view.current.dragging = undefined
-    if (drag.heart >= 0) pick(drag.heart)
+    if (drag.heart >= 0) pick(drag.heart, false)
   }
   const cancel = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerId === view.current.dragging?.id) view.current.dragging = undefined

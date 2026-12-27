@@ -235,6 +235,19 @@ const yellowPixels = (page: import('@playwright/test').Page) =>
     return count
   })
 
+/** The globe's pixels once it has stopped changing (two looks 300 ms apart agree). */
+const settledPixels = async (page: import('@playwright/test').Page) => {
+  let last = ''
+  await expect
+    .poll(async () => {
+      const before = await globePixels(page)
+      await page.waitForTimeout(300)
+      last = await globePixels(page)
+      return before === last
+    })
+    .toBe(true)
+  return last
+}
 /** Where the globe shows the picked heart's yellow, in canvas pixels. */
 const yellowPixelsAt = (page: import('@playwright/test').Page) =>
   page.locator('.globe-canvas').evaluate((canvas: HTMLCanvasElement) => {
@@ -306,13 +319,7 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
   }
   // The globe turns the place to face you, drawn as a yellow heart, then holds still.
   await expect.poll(() => yellowPixels(page)).toBeGreaterThan(10)
-  await expect
-    .poll(async () => {
-      const a = await globePixels(page)
-      await page.waitForTimeout(300)
-      return a === (await globePixels(page))
-    })
-    .toBe(true)
+  await settledPixels(page)
 
   // Its wine opens from the link.
   const post = pins[most].posts[0]
@@ -390,23 +397,29 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
   expect(tried.size).toBeGreaterThan(2)
   await expect(globe.locator('.globe-picked p').first()).toHaveText(`From ${placeLabel(pins[[...tried].at(-1)!])}:`)
 
-  // Where the picked heart covers another, tapping it again picks the one underneath (so places that share a heart
-  // can all be reached). Find a place whose heart, once picked, covers another's.
+  // Where hearts pile up, tapping the same spot again and again picks each place there in turn, and the globe holds
+  // still meanwhile. Find the most crowded spot facing one of the places.
   const spot = pins
-    .map((_, i) => {
+    .flatMap((_, i) => {
       const middle = heartMiddle(pins[i].lat, pins[i].lon, viewOf(i).lon, viewOf(i).tilt, CENTER, RADIUS)!
-      const pixels = HEART.flatMap((line, dy) => [...line].flatMap((cell, dx) => (cell === '.' ? [] : [[middle.x - 3.5 + dx, middle.y - 3 + dy] as [number, number]])))
-      const pixel = pixels.find((p) => covering(p, viewOf(i)).length > 1 && covering(p, viewOf(i)).every((j) => j <= i))
-      return pixel && { i, pixel }
+      return HEART.flatMap((line, dy) => [...line].flatMap((cell, dx) => (cell === '.' ? [] : [{ i, pixel: [middle.x - 3.5 + dx, middle.y - 3 + dy] as [number, number] }])))
     })
-    .find(Boolean)
-  expect(spot, 'a picked heart that covers another').toBeDefined()
-  const { i: top, pixel } = spot!
-  await places.nth(top).click()
-  // It's the picked yellow there, so it's drawn on top.
-  expect(await yellowPixelsAt(page)).toContainEqual(pixel)
-  await canvas.click({ position: position(pixel) })
-  expect(covering(pixel, viewOf(top)).filter((j) => j !== top)).toContain(await pressed())
+    .map((s) => ({ ...s, stack: covering(s.pixel, viewOf(s.i)) }))
+    .reduce((best, s) => (s.stack.length > best.stack.length ? s : best))
+  expect(spot.stack.length, 'some hearts pile up').toBeGreaterThan(2)
+  await places.nth(spot.i).click()
+  const before = await settledPixels(page)
+  const reached = new Set<number>()
+  for (let n = 0; n < spot.stack.length; n++) {
+    await canvas.click({ position: position(spot.pixel) })
+    reached.add(await pressed())
+    // The newly picked heart is the one showing there now, in yellow.
+    expect(await yellowPixelsAt(page)).toContainEqual(spot.pixel)
+  }
+  expect([...reached].sort((a, b) => a - b)).toEqual(spot.stack)
+  // Only the yellow heart moved: the globe didn't turn.
+  await places.nth(spot.i).click()
+  expect(await settledPixels(page)).toBe(before)
 
   // With a mouse, dragging from a heart turns the globe and picks nothing new.
   // (Playwright can't drag on the phone, which only taps.)
@@ -423,6 +436,48 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
     await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
     expect(await globePixels(page)).not.toBe(still)
   }
+})
+
+test('a still globe stops asking for frames, and a right-click picks nothing', async ({ page }) => {
+  // Count the animation frames the page asks for.
+  await page.addInitScript(() => {
+    const ask = window.requestAnimationFrame.bind(window)
+    ;(window as unknown as { frames: number }).frames = 0
+    window.requestAnimationFrame = (callback) => {
+      ;(window as unknown as { frames: number }).frames++
+      return ask(callback)
+    }
+  })
+  const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, wineUrl())
+  const globe = page.locator('.wine-globe')
+  await globe.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
+  const settled = await frames()
+  await page.waitForTimeout(700)
+  expect(await frames()).toBeLessThanOrEqual(settled + 1)
+
+  // Spinning asks for frames again, and Pause lets it rest.
+  await globe.getByRole('button', { name: 'Spin', exact: true }).click()
+  const spinning = await frames()
+  await page.waitForTimeout(500)
+  expect(await frames()).toBeGreaterThan(spinning + 10)
+  await globe.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.waitForTimeout(300)
+  const paused = await frames()
+  await page.waitForTimeout(700)
+  expect(await frames()).toBeLessThanOrEqual(paused + 1)
+
+  // A right-click on a heart leaves the pick alone.
+  const [pixel] = await pinkPixels(page)
+  const size = await globe.locator('.globe-canvas').evaluate((el: HTMLCanvasElement) => el.clientWidth)
+  await globe.evaluate((el: HTMLElement) => (el.style.rotate = '0deg'))
+  await globe.locator('.globe-canvas').click({ button: 'right', position: { x: ((pixel[0] + 0.5) / SIZE) * size, y: ((pixel[1] + 0.5) / SIZE) * size } })
+  await expect(globe.getByRole('list', { name: 'Places' }).locator('[aria-pressed="true"]')).toHaveCount(0)
+  // The same spot with the main button does pick.
+  await globe.locator('.globe-canvas').click({ position: { x: ((pixel[0] + 0.5) / SIZE) * size, y: ((pixel[1] + 0.5) / SIZE) * size } })
+  await expect(globe.getByRole('list', { name: 'Places' }).locator('[aria-pressed="true"]')).toHaveCount(1)
 })
 
 test('someone who turns off motion can still press Spin to turn the globe', async ({ page }) => {
