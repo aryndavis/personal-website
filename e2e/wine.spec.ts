@@ -271,8 +271,16 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
   // It only spins while it's on screen, so scroll to it.
   await globe.scrollIntoViewIfNeeded()
   await expect(globe.getByRole('heading', { name: 'Where my wines are from' })).toBeVisible()
-  // It sits between the tasting notes and the guides.
-  expect(await page.locator('.rack-window + .wine-globe + .guides').count()).toBe(1)
+  // It comes right after the tasting notes, with the guides: beside it on a wide screen, under it on a phone.
+  expect(await page.locator('.rack-window + .globe-and-guides > .wine-globe + .guides').count()).toBe(1)
+  const globeBox = (await globe.boundingBox())!
+  const guidesBox = (await page.locator('.guides').boundingBox())!
+  if (page.viewportSize()!.width >= 1024) {
+    expect(guidesBox.x).toBeGreaterThan(globeBox.x + globeBox.width)
+    expect(Math.abs(guidesBox.y - globeBox.y)).toBeLessThan(40)
+  } else {
+    expect(guidesBox.y).toBeGreaterThan(globeBox.y + globeBox.height)
+  }
   const countries = new Set(pins.map((pin) => pin.country)).size
   await expect(globe.locator('.globe-count')).toHaveText(`${tastings.length} bottles from ${pins.length} places in ${countries} countries`)
   const places = globe.getByRole('list', { name: 'Places' }).getByRole('button')

@@ -72,9 +72,11 @@ export default function WinePage({ slug }: { slug?: string }) {
 
       <WineRack bottles={bottles} filters={filters} setFilters={setFilters} />
 
-      <WineGlobe bottles={bottles} />
-
-      <GuideBoard guides={guides} />
+      {/* The globe and the guides sit side by side on wide screens, and stack on narrow ones. */}
+      <div className="globe-and-guides">
+        <WineGlobe bottles={bottles} />
+        <GuideBoard guides={guides} />
+      </div>
 
       <CellarIndex sorted={sorted} listing={listing} setListing={setListing} />
 

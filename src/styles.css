@@ -1028,6 +1028,31 @@ button.pixel-button:active {
   rotate: 0.5deg;
 }
 
+/* Wide screens: the globe on the left and the guides stacked beside it (Wine.tsx). Narrower, they stack. */
+@media (min-width: 1024px) {
+  .globe-and-guides {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+    margin-block: 40px 24px;
+  }
+
+  .globe-and-guides > .wine-globe {
+    max-width: none;
+    margin: 0;
+  }
+
+  /* With no guides, the globe takes the whole row. */
+  .globe-and-guides > .wine-globe:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .globe-and-guides .recipe-board {
+    grid-template-columns: 1fr;
+  }
+}
+
 .globe-count {
   margin: 0 0 14px;
   font: 1.2rem/1.2 var(--terminal);
