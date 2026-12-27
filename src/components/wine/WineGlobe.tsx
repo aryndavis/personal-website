@@ -105,6 +105,20 @@ function ClimateLine({ climate, lat }: { climate: StationClimate; lat: number })
   )
 }
 
+const MOTION = '(prefers-reduced-motion: reduce)'
+
+/** Whether the visitor has asked for less motion, following changes while the page is open. */
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => window.matchMedia(MOTION).matches)
+  useEffect(() => {
+    const query = window.matchMedia(MOTION)
+    const update = () => setReduced(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return reduced
+}
+
 /** A little spinning globe with a heart at every place a bottle on the rack came from. */
 export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const pins = useMemo(() => pinsFor(bottles), [bottles])
@@ -112,14 +126,17 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef({ lon: 10, tilt: TILT, target: undefined as { lon: number; tilt: number } | undefined, dragging: undefined as { x: number; lon: number } | undefined })
   const [picked, setPicked] = useState(-1)
-  const [spinning, setSpinning] = useState(true)
+  const reduced = useReducedMotion()
+  // Until someone presses Pause or Spin, the globe spins unless they've turned motion off.
+  const [choice, setChoice] = useState<boolean>()
+  const spinning = choice ?? !reduced
   // The drawing loop reads the picked place from here, so picking one doesn't restart it.
   const pickedRef = useRef(picked)
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const still = window.matchMedia(MOTION)
     let frame = 0
     let last = performance.now()
     let onScreen = true
@@ -137,7 +154,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
         if (v.lon === v.target.lon && v.tilt === v.target.tilt) v.target = undefined
       } else if (spinning) {
         v.tilt = ease(v.tilt, TILT)
-        if (!still.matches && !v.dragging && onScreen && !document.hidden) v.lon -= SPIN * dt
+        if (!v.dragging && onScreen && !document.hidden) v.lon -= SPIN * dt
       }
       if (onScreen) draw(ctx, v.lon, v.tilt, pins, pickedRef.current)
       frame = requestAnimationFrame(tick)
@@ -152,7 +169,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const pick = (i: number) => {
     setPicked(i)
     pickedRef.current = i
-    setSpinning(false)
+    setChoice(false)
     // Turn the place to the middle, and tilt toward it (not all the way, so the globe still looks like a globe).
     view.current.target = { lon: turnToward(view.current.lon, pins[i].lon), tilt: Math.max(-45, Math.min(55, pins[i].lat)) }
   }
@@ -196,7 +213,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
             onPointerUp={up}
             onPointerCancel={up}
           />
-          <button type="button" className="filter-chip globe-spin" aria-pressed={spinning} onClick={() => setSpinning(!spinning)}>
+          <button type="button" className="filter-chip globe-spin" aria-pressed={spinning} onClick={() => setChoice(!spinning)}>
             {spinning ? '❚❚ Pause' : '▶ Spin'}
           </button>
         </div>

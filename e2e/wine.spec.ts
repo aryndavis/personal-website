@@ -297,16 +297,31 @@ test('under the cellar, a globe lists every place a bottle came from, and pickin
 test('the globe stays still for people who turn off motion, and Pause stops it for everyone else', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, wineUrl())
-  await page.locator('.wine-globe').scrollIntoViewIfNeeded()
+  const globe = page.locator('.wine-globe')
+  await globe.scrollIntoViewIfNeeded()
+  // Still, and the button offers to spin instead of offering to pause.
+  await expect(globe.getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
   const first = await globePixels(page)
   await page.waitForTimeout(700)
   expect(await globePixels(page)).toBe(first)
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect.poll(() => globePixels(page)).not.toBe(first)
+  await expect(globe.getByRole('button', { name: /Pause/ })).toHaveAttribute('aria-pressed', 'true')
   await page.locator('.wine-globe').getByRole('button', { name: /Pause/ }).click()
   await expect(page.locator('.wine-globe').getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
   const paused = await globePixels(page)
   await page.waitForTimeout(700)
   expect(await globePixels(page)).toBe(paused)
+})
+
+test('someone who turns off motion can still press Spin to turn the globe', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, wineUrl())
+  const globe = page.locator('.wine-globe')
+  await globe.scrollIntoViewIfNeeded()
+  const first = await globePixels(page)
+  await globe.getByRole('button', { name: /Spin/ }).click()
+  await expect(globe.getByRole('button', { name: /Pause/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => globePixels(page)).not.toBe(first)
 })
