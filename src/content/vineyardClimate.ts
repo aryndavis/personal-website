@@ -70,6 +70,14 @@ export const CLIMATE: Record<string, StationClimate> = {
     rainMm: 690,
     source: 'https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/multi_annual/mean_91-20/',
   },
+  'tobin-james-radiance-chardonnay-2023': {
+    station: 'Santa Maria',
+    distanceKm: 14,
+    period: '1991 to 2020',
+    monthlyC: [11.6, 12.0, 12.9, 13.7, 15.0, 16.4, 17.8, 18.1, 17.9, 16.8, 13.9, 11.2],
+    rainMm: 338,
+    source: `${NOAA}/USW00023273.csv`,
+  },
   'song-cai-tung-toe-sparkling-rice-wine-rose-nv': {
     station: 'Điện Biên Phủ',
     distanceKm: 1.6,
