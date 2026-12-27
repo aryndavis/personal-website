@@ -1,6 +1,6 @@
 // arynlynn.com as a visitor uses it: the menu, the home page's windows, pop-ups for posts, books and projects,
 // addresses that moved, pages that don't exist, and the security headers every page is sent with.
-import { appReady, expect, markPage, open, SITE, stillSamePage, test } from './fixtures'
+import { appReady, expect, markPage, open, SITE, stillSamePage, test, wineUrl } from './fixtures'
 
 const menu = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main' })
 
@@ -42,10 +42,10 @@ test('Back and Forward move between sections', async ({ page }) => {
   await expect(page.locator('.note-board')).toBeVisible()
 })
 
-test('at phone widths the menu sits two links to a row, in order, and on touch screens each is tall enough to tap', async ({
+test('from 360px to phone widths the menu sits two links to a row, below that one, and every name stays on one line', async ({
   page,
 }) => {
-  const rows = async () => {
+  const layout = async () => {
     const boxes = await menu(page).getByRole('link').evaluateAll((links) =>
       links.map((a) => {
         const r = a.getBoundingClientRect()
@@ -59,25 +59,32 @@ test('at phone widths the menu sits two links to a row, in order, and on touch s
     const tops = [...new Set(boxes.map((b) => Math.round(b.top)))]
     return { boxes, rows: tops.map((top) => boxes.filter((b) => Math.round(b.top) === top).map((b) => b.name)) }
   }
-  await open(page, '/')
-  const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
-  // The iPhone 15, then the narrowest phone still in use (320px), where the longest names must still fit.
-  for (const width of [393, 320]) {
-    await page.setViewportSize({ width, height: 800 })
-    const { boxes, rows: lines } = await rows()
-    expect(lines).toEqual([
-      ['About me', 'Portfolio'],
-      ['Education blog', 'Engineering notes'],
-      ['Gen Z With A Glass', 'Bookshelf'],
-    ])
-    for (const b of boxes) {
-      if (touch) expect(b.height, b.name).toBeGreaterThanOrEqual(44)
-      expect(b.lines, `${b.name} at ${width}px`).toBe(1)
-      expect(b.right, b.name).toBeLessThanOrEqual(width)
+  const names = ['About me', 'Portfolio', 'Education blog', 'Engineering notes', 'Gen Z With A Glass', 'Bookshelf']
+  // The current page's link gets a ▸, so check pages where it lands on the longest names too.
+  for (const address of ['/', '/engineering-notes', wineUrl()]) {
+    await open(page, address)
+    const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+    // The iPhone 15, the narrowest width with two columns, and the narrowest phone still in use.
+    for (const width of [393, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const { boxes, rows } = await layout()
+      const where = `${address} at ${width}px`
+      expect(rows, where).toEqual(
+        width >= 360
+          ? [names.slice(0, 2), names.slice(2, 4), names.slice(4, 6)]
+          : names.map((name) => [name]),
+      )
+      for (const b of boxes) {
+        if (touch) expect(b.height, `${b.name}, ${where}`).toBeGreaterThanOrEqual(44)
+        expect(b.lines, `${b.name}, ${where}`).toBe(1)
+        expect(b.right, `${b.name}, ${where}`).toBeLessThanOrEqual(width)
+      }
+      if (width >= 360) {
+        // A real gap between the columns, so neighbors can't be tapped by mistake.
+        const leftColumnEnd = Math.max(...boxes.filter((_, i) => i % 2 === 0).map((b) => b.right))
+        expect(boxes[1].left - leftColumnEnd, where).toBeGreaterThanOrEqual(20)
+      }
     }
-    // A real gap between the columns, so neighbors can't be tapped by mistake.
-    const leftColumnEnd = Math.max(...boxes.filter((_, i) => i % 2 === 0).map((b) => b.right))
-    expect(boxes[1].left - leftColumnEnd).toBeGreaterThanOrEqual(14)
   }
 })
 
