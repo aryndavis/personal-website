@@ -6,6 +6,7 @@ import CellarIndex from '../components/wine/CellarIndex'
 import { section } from '../components/wine/display'
 import GuideBoard from '../components/wine/GuideBoard'
 import TastingCard from '../components/wine/TastingCard'
+import WineGlobe from '../components/wine/WineGlobe'
 import WineRack from '../components/wine/WineRack'
 import { newestFirst } from '../content/types'
 import { winePosts } from '../content/wine'
@@ -13,13 +14,15 @@ import { useWineAddress } from '../hooks/useWineAddress'
 import { href } from '../router'
 import { newsletterSubscribeUrl, wineNewsletter } from '../site'
 
-/** /wine (genzwithaglass.com): the rack of tasting notes, the guides, and the full cellar list. */
+// The posts never change while the page is open, so they're sorted once (and the globe isn't rebuilt on every render).
+const sorted = newestFirst(winePosts)
+const bottles = sorted.filter((post) => post.kind === 'tasting' && post.wine)
+const guides = sorted.filter((post) => post.kind === 'guide')
+
+/** /wine (genzwithaglass.com): the rack of tasting notes, the guides, the full cellar list, and a globe of where the bottles are from. */
 export default function WinePage({ slug }: { slug?: string }) {
   useFocusReturn(slug)
   const subscribe = newsletterSubscribeUrl(wineNewsletter.substackUrl)
-  const sorted = newestFirst(winePosts)
-  const bottles = sorted.filter((post) => post.kind === 'tasting' && post.wine)
-  const guides = sorted.filter((post) => post.kind === 'guide')
   const index = slug ? sorted.findIndex((post) => post.slug === slug) : -1
   const open = index >= 0 ? sorted[index] : undefined
   const { filters, setFilters, listing, setListing } = useWineAddress(slug)
@@ -68,6 +71,8 @@ export default function WinePage({ slug }: { slug?: string }) {
       )}
 
       <WineRack bottles={bottles} filters={filters} setFilters={setFilters} />
+
+      <WineGlobe bottles={bottles} />
 
       <GuideBoard guides={guides} />
 
