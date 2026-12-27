@@ -5,7 +5,7 @@ import { googleEarthUrl, VINEYARDS } from '../../content/vineyards'
 import { pinsFor, type Pin } from '../../content/winePlaces'
 import PixelWindow from '../PixelWindow'
 import { postLink } from './display'
-import { CENTER, heartAt, heartMiddle, isLand, RADIUS, rad, SIZE, turnToward } from './globeMath'
+import { CENTER, drawOrder, HEART, heartAt, heartMiddle, isLand, RADIUS, rad, SIZE, turnToward } from './globeMath'
 
 const SPIN = 9 // degrees a second
 const TILT = 18 // how far the north pole leans toward you, in degrees
@@ -22,8 +22,6 @@ const COLORS = {
   shine: [255, 250, 243], // --white
 } as const
 
-// A heart, for each place a bottle came from. 1 is the fill, 2 a shine.
-const HEART = ['.11.11.', '1211111', '1111111', '.11111.', '..111..', '...1...']
 
 function draw(ctx: CanvasRenderingContext2D, centerLon: number, tilt: number, pins: Pin[], picked: number) {
   const image = ctx.createImageData(SIZE, SIZE)
@@ -60,8 +58,7 @@ function draw(ctx: CanvasRenderingContext2D, centerLon: number, tilt: number, pi
     }
   }
   // Pins on the side facing you, the picked one last so it sits on top.
-  const order = pins.map((_, i) => i).sort((a, b) => (a === picked ? 1 : b === picked ? -1 : 0))
-  for (const i of order) {
+  for (const i of drawOrder(pins.length, picked)) {
     const middle = heartMiddle(pins[i].lat, pins[i].lon, centerLon, tilt, CENTER, RADIUS)
     if (!middle) continue
     const left = middle.x - 3.5
@@ -93,7 +90,7 @@ function ClimateLine({ climate, lat }: { climate: StationClimate; lat: number })
   const period = climate.period === 'long-term' ? 'Long-term averages' : `${climate.period} averages`
   return (
     <p className="globe-climate">
-      Growing season ({facts.season}): {facts.seasonF}°F on average
+      {climate.allYear ? 'All year' : `Growing season (${facts.season})`}: {facts.seasonF}°F on average
       {facts.rainInches !== null && `, with ${facts.rainInches} inches of rain a year`}.{' '}
       <span className="globe-station">
         {period} from the {climate.station} weather station, {facts.miles} away.
@@ -121,7 +118,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const pins = useMemo(() => pinsFor(bottles), [bottles])
   const countries = new Set(pins.map((pin) => pin.country)).size
   const canvas = useRef<HTMLCanvasElement>(null)
-  const view = useRef({ lon: 10, tilt: TILT, target: undefined as { lon: number; tilt: number } | undefined, dragging: undefined as { x: number; y: number; lon: number; heart: number } | undefined })
+  const view = useRef({ lon: 10, tilt: TILT, target: undefined as { lon: number; tilt: number } | undefined, dragging: undefined as { id: number; x: number; y: number; lon: number; heart: number } | undefined })
   const [picked, setPicked] = useState(-1)
   const reduced = useReducedMotion()
   // Until someone presses Pause or Spin, the globe spins unless they've turned motion off.
@@ -137,6 +134,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
     let frame = 0
     let last = performance.now()
     let onScreen = true
+    let drawn = ''
     const seen = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting))
     seen.observe(ctx.canvas)
     const tick = (now: number) => {
@@ -153,7 +151,12 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
         v.tilt = ease(v.tilt, TILT)
         if (!v.dragging && onScreen && !document.hidden) v.lon -= SPIN * dt
       }
-      if (onScreen) draw(ctx, v.lon, v.tilt, pins, pickedRef.current)
+      // Only draw when something moved or the pick changed, so a still globe costs nothing.
+      const scene = `${v.lon},${v.tilt},${pickedRef.current}`
+      if (onScreen && scene !== drawn) {
+        draw(ctx, v.lon, v.tilt, pins, pickedRef.current)
+        drawn = scene
+      }
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -173,15 +176,18 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
 
   /** The heart under the pointer, if any. */
   const heartUnder = (e: PointerEvent<HTMLCanvasElement>) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    const [px, py] = [((e.clientX - box.left) / box.width) * SIZE, ((e.clientY - box.top) / box.height) * SIZE]
-    return heartAt(pins, px, py, view.current.lon, view.current.tilt, CENTER, RADIUS)
+    // offsetX and offsetY are in the canvas's own pixels, so the window's slight tilt doesn't throw them off.
+    const { clientWidth, clientHeight } = e.currentTarget
+    const [px, py] = [(e.nativeEvent.offsetX / clientWidth) * SIZE, (e.nativeEvent.offsetY / clientHeight) * SIZE]
+    return heartAt(pins, px, py, view.current.lon, view.current.tilt, CENTER, RADIUS, pickedRef.current)
   }
 
   // Dragging sideways turns the globe, and a tap on a heart picks its place.
   // Vertical drags are left to the page, so it still scrolls on phones.
+  // One pointer at a time: a second finger is ignored until the first lifts.
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    view.current.dragging = { x: e.clientX, y: e.clientY, lon: view.current.lon, heart: heartUnder(e) }
+    if (view.current.dragging) return
+    view.current.dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: view.current.lon, heart: heartUnder(e) }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -190,18 +196,22 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
       e.currentTarget.classList.toggle('over-heart', heartUnder(e) >= 0)
       return
     }
+    if (e.pointerId !== drag.id) return
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < TAP) return
     drag.heart = -1
     view.current.target = undefined
     const width = e.currentTarget.getBoundingClientRect().width
     view.current.lon = drag.lon - ((e.clientX - drag.x) / width) * 180
   }
-  const up = () => {
-    const heart = view.current.dragging?.heart ?? -1
+  const up = (e: PointerEvent<HTMLCanvasElement>) => {
+    const drag = view.current.dragging
+    if (!drag || e.pointerId !== drag.id) return
     view.current.dragging = undefined
-    if (heart >= 0) pick(heart)
+    if (drag.heart >= 0) pick(drag.heart)
   }
-  const cancel = () => (view.current.dragging = undefined)
+  const cancel = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerId === view.current.dragging?.id) view.current.dragging = undefined
+  }
 
   if (!pins.length) return null
   const chosen = pins[picked]
@@ -228,8 +238,8 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
             onPointerUp={up}
             onPointerCancel={cancel}
           />
-          <button type="button" className="filter-chip globe-spin" aria-pressed={spinning} onClick={() => setChoice(!spinning)}>
-            {spinning ? '❚❚ Pause' : '▶ Spin'}
+          <button type="button" className="filter-chip globe-spin" onClick={() => setChoice(!spinning)}>
+            <span aria-hidden="true">{spinning ? '❚❚' : '▶'}</span> {spinning ? 'Pause' : 'Spin'}
           </button>
         </div>
         <div className="globe-side">
@@ -256,9 +266,11 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
                         {climate && vineyard && <ClimateLine climate={climate} lat={vineyard.lat} />}
                         {vineyard && (
                           <p className="globe-vineyard">
-                            {vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}
+                            {vineyard.crop === 'rice'
+                              ? `${vineyard.exact ? 'Its rice fields' : 'Rice fields nearby'}: `
+                              : `${vineyard.exact ? 'Its vineyard' : 'A vineyard nearby'}: `}
                             {vineyard.name}
-                            {!vineyard.exact && ' (the exact one isn’t published)'}.{' '}
+                            {!vineyard.exact && (vineyard.crop === 'rice' ? ' (the exact fields aren’t published)' : ' (the exact one isn’t published)')}.{' '}
                             <a href={googleEarthUrl(vineyard)} target="_blank" rel="noopener noreferrer">
                               See it on Google Earth ↗
                             </a>

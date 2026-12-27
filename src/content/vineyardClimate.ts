@@ -17,6 +17,8 @@ export type StationClimate = {
   /** Average rain and snow (as water) in a year, in mm, or null when the station doesn't publish a yearly total. */
   rainMm: number | null
   source: string
+  /** For a crop that grows all year (Điện Biên's rice, two crops a year), average every month, not a grape season. */
+  allYear?: boolean
 }
 
 export const CLIMATE: Record<string, StationClimate> = {
@@ -68,20 +70,13 @@ export const CLIMATE: Record<string, StationClimate> = {
     rainMm: 690,
     source: 'https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/multi_annual/mean_91-20/',
   },
-  'tobin-james-radiance-chardonnay-2023': {
-    station: 'King City',
-    distanceKm: 38,
-    period: '1991 to 2020',
-    monthlyC: [10.4, 11.6, 13.4, 14.9, 17.1, 19.3, 20.8, 20.8, 20.2, 17.3, 12.9, 9.8],
-    rainMm: 300,
-    source: `${NOAA}/USC00044555.csv`,
-  },
   'song-cai-tung-toe-sparkling-rice-wine-rose-nv': {
     station: 'Điện Biên Phủ',
     distanceKm: 1.6,
     period: 'long-term',
     monthlyC: [16.5, 18.3, 21.0, 23.8, 25.5, 26.3, 25.9, 25.6, 24.9, 22.9, 19.7, 16.5],
     rainMm: 1784,
+    allYear: true,
     source: 'https://en.wikipedia.org/wiki/%C4%90i%E1%BB%87n_Bi%C3%AAn_province',
   },
   'shofang-2025': {
@@ -134,7 +129,7 @@ const toF = (c: number) => (c * 9) / 5 + 32
 
 /** The climate line's numbers, in °F, inches, and miles, rounded the way they're shown. */
 export function climateFacts(climate: StationClimate, lat: number) {
-  const season = growingSeason(lat)
+  const season = climate.allYear ? { label: 'all year', months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] } : growingSeason(lat)
   const seasonC = season.months.reduce((sum, m) => sum + climate.monthlyC[m], 0) / season.months.length
   return {
     season: season.label,

@@ -41,7 +41,17 @@ export function heartMiddle(lat: number, lon: number, centerLon: number, tilt: n
   return { x: Math.round(center + x * radius) + 0.5, y: Math.round(center - y * radius) - 2 }
 }
 
-/** Which place's heart is under a point on the canvas (the nearest within \`reach\` pixels), or -1 for none. */
+// A heart, for each place a bottle came from. 1 is the fill, 2 a shine.
+export const HEART = ['.11.11.', '1211111', '1111111', '.11111.', '..111..', '...1...']
+
+/** The order hearts are drawn in: as listed, with the picked one last so it sits on top. */
+export const drawOrder = (count: number, picked: number) => [...Array(count).keys()].sort((a, b) => (a === picked ? 1 : b === picked ? -1 : 0))
+
+/**
+ * Which place's heart is under a point on the canvas, or -1 for none. A heart drawn under the point wins, the
+ * top one first, as it's seen. Tapping the picked heart again gives the one hidden under it, so places close enough
+ * to share a heart can all be reached. Otherwise the nearest heart within `reach` pixels, for a tap that just misses.
+ */
 export function heartAt(
   places: { lat: number; lon: number }[],
   px: number,
@@ -50,15 +60,25 @@ export function heartAt(
   tilt: number,
   center: number,
   radius: number,
+  picked = -1,
   reach = 6,
 ) {
+  const topFirst = drawOrder(places.length, picked).reverse()
+  const middles = places.map(({ lat, lon }) => heartMiddle(lat, lon, centerLon, tilt, center, radius))
+  const under = topFirst.filter((i) => {
+    const middle = middles[i]
+    if (!middle) return false
+    const cell = HEART[Math.floor(py) - (middle.y - 3)]?.[Math.floor(px) - (middle.x - 3.5)]
+    return cell !== undefined && cell !== '.'
+  })
+  if (under.length) return under[0] === picked && under.length > 1 ? under[1] : under[0]
   let best = -1
   let bestDistance = reach
-  places.forEach(({ lat, lon }, i) => {
-    const middle = heartMiddle(lat, lon, centerLon, tilt, center, radius)
-    if (!middle) return
+  for (const i of topFirst) {
+    const middle = middles[i]
+    if (!middle) continue
     const distance = Math.hypot(middle.x - px, middle.y - py)
-    if (distance <= bestDistance) [best, bestDistance] = [i, distance]
-  })
+    if (distance < bestDistance || (best < 0 && distance === bestDistance)) [best, bestDistance] = [i, distance]
+  }
   return best
 }

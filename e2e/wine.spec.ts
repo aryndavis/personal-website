@@ -4,7 +4,7 @@ import { winePosts } from '../src/content/wine'
 import { CLIMATE, climateFacts } from '../src/content/vineyardClimate'
 import { googleEarthUrl, VINEYARDS } from '../src/content/vineyards'
 import { pinsFor } from '../src/content/winePlaces'
-import { CENTER, heartAt, heartMiddle, RADIUS, SIZE } from '../src/components/wine/globeMath'
+import { CENTER, HEART, heartMiddle, RADIUS, SIZE } from '../src/components/wine/globeMath'
 import { expect, markPage, open, stillSamePage, test, wineUrl, WINE } from './fixtures'
 
 const tastings = winePosts.filter((post) => post.kind === 'tasting' && post.wine)
@@ -235,6 +235,23 @@ const yellowPixels = (page: import('@playwright/test').Page) =>
     return count
   })
 
+/** Where the globe shows the picked heart's yellow, in canvas pixels. */
+const yellowPixelsAt = (page: import('@playwright/test').Page) =>
+  page.locator('.globe-canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    const found: [number, number][] = []
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 209 && data[i + 2] === 102) found.push([(i / 4) % canvas.width, Math.floor(i / 4 / canvas.width)])
+    return found
+  })
+/** Where the globe shows an unpicked heart's pink (--pink-deep), in canvas pixels. */
+const pinkPixels = (page: import('@playwright/test').Page) =>
+  page.locator('.globe-canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    const found: [number, number][] = []
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 217 && data[i + 1] === 70 && data[i + 2] === 143) found.push([(i / 4) % canvas.width, Math.floor(i / 4 / canvas.width)])
+    return found
+  })
+
 test('under the tasting notes, a globe lists every place a bottle came from, and picking one turns to it and links its wines', async ({ page }) => {
   await open(page, wineUrl())
   const globe = page.locator('.wine-globe')
@@ -251,7 +268,8 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
 
   // It spins until a place is picked. No heart is yellow yet.
   const spin = globe.getByRole('button', { name: /Pause/ })
-  await expect(spin).toHaveAttribute('aria-pressed', 'true')
+  await expect(spin).toHaveAccessibleName('Pause')
+  await expect(spin).not.toHaveAttribute('aria-pressed')
   const before = await globePixels(page)
   await expect.poll(() => globePixels(page)).not.toBe(before)
   expect(await yellowPixels(page)).toBe(0)
@@ -260,7 +278,7 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
   const most = pins.reduce((best, pin, i) => (pin.posts.length > pins[best].posts.length ? i : best), 0)
   await places.nth(most).click()
   await expect(places.nth(most)).toHaveAttribute('aria-pressed', 'true')
-  await expect(globe.getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
+  await expect(globe.getByRole('button', { name: 'Spin', exact: true })).toBeVisible()
   const picked = globe.locator('.globe-picked')
   await expect(picked.locator('p').first()).toHaveText(`From ${placeLabel(pins[most])}:`)
   await expect(picked.locator('.globe-wines > li > a')).toHaveText(pins[most].posts.map((post) => post.title))
@@ -272,11 +290,13 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
       await expect(item.locator('.globe-vineyard')).toHaveCount(0)
       continue
     }
-    await expect(item.locator('.globe-vineyard')).toContainText(`${vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}${vineyard.name}`)
+    const label = vineyard.crop === 'rice' ? (vineyard.exact ? 'Its rice fields' : 'Rice fields nearby') : vineyard.exact ? 'Its vineyard' : 'A vineyard nearby'
+    await expect(item.locator('.globe-vineyard')).toContainText(`${label}: ${vineyard.name}`)
     const climate = CLIMATE[post.slug]
     if (climate) {
       const facts = climateFacts(climate, vineyard.lat)
-      await expect(item.locator('.globe-climate')).toContainText(`Growing season (${facts.season}): ${facts.seasonF}°F on average`)
+      const season = climate.allYear ? 'All year' : `Growing season (${facts.season})`
+      await expect(item.locator('.globe-climate')).toContainText(`${season}: ${facts.seasonF}°F on average`)
       await expect(item.locator('.globe-climate')).toContainText(`from the ${climate.station} weather station, ${facts.miles} away.`)
     }
     const earth = item.getByRole('link', { name: 'See it on Google Earth ↗' })
@@ -286,7 +306,13 @@ test('under the tasting notes, a globe lists every place a bottle came from, and
   }
   // The globe turns the place to face you, drawn as a yellow heart, then holds still.
   await expect.poll(() => yellowPixels(page)).toBeGreaterThan(10)
-  await expect.poll(async () => (await globePixels(page)) === (await globePixels(page))).toBe(true)
+  await expect
+    .poll(async () => {
+      const a = await globePixels(page)
+      await page.waitForTimeout(300)
+      return a === (await globePixels(page))
+    })
+    .toBe(true)
 
   // Its wine opens from the link.
   const post = pins[most].posts[0]
@@ -301,52 +327,94 @@ test('the globe stays still for people who turn off motion, and Pause stops it f
   const globe = page.locator('.wine-globe')
   await globe.scrollIntoViewIfNeeded()
   // Still, and the button offers to spin instead of offering to pause.
-  await expect(globe.getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
+  await expect(globe.getByRole('button', { name: 'Spin', exact: true })).toBeVisible()
   const first = await globePixels(page)
   await page.waitForTimeout(700)
   expect(await globePixels(page)).toBe(first)
 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect.poll(() => globePixels(page)).not.toBe(first)
-  await expect(globe.getByRole('button', { name: /Pause/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(globe.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
   await page.locator('.wine-globe').getByRole('button', { name: /Pause/ }).click()
-  await expect(page.locator('.wine-globe').getByRole('button', { name: /Spin/ })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.wine-globe').getByRole('button', { name: 'Spin', exact: true })).toBeVisible()
   const paused = await globePixels(page)
   await page.waitForTimeout(700)
   expect(await globePixels(page)).toBe(paused)
 })
 
-test('tapping a heart on the globe picks its place, and dragging from one only turns the globe', async ({ page }) => {
-  // Motion off, so the globe jumps to a picked place and holds still where the test can find each heart.
+test('tapping a heart on the globe picks the place drawn there, and dragging from one only turns the globe', async ({ page }) => {
+  // Motion off, so the globe jumps to a picked place and holds still.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, wineUrl())
   const globe = page.locator('.wine-globe')
   await globe.scrollIntoViewIfNeeded()
   const places = globe.getByRole('list', { name: 'Places' }).getByRole('button')
   const canvas = globe.locator('.globe-canvas')
+  // Playwright aims clicks from the window's bounding box, which its slight tilt skews by a pixel or so, so
+  // straighten it to tap exact pixels. (The page itself reads taps in the canvas's own, untilted pixels.)
+  await globe.evaluate((el: HTMLElement) => (el.style.rotate = '0deg'))
+  const size = await canvas.evaluate((el: HTMLCanvasElement) => ({ width: el.clientWidth, height: el.clientHeight }))
+  const position = ([x, y]: [number, number]) => ({ x: ((x + 0.5) / SIZE) * size.width, y: ((y + 0.5) / SIZE) * size.height })
+  const pressed = async () => (await places.evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-pressed')))).indexOf('true')
 
-  // Pick a place by its button, then find another place's heart in that view.
-  const view = (i: number) => ({ lon: pins[i].lon, tilt: Math.max(-45, Math.min(55, pins[i].lat)) })
-  let from = -1
-  let to = -1
-  for (let a = 0; a < pins.length && to < 0; a++) {
-    const { lon, tilt } = view(a)
-    to = pins.findIndex((_, b) => {
-      const middle = b !== a && heartMiddle(pins[b].lat, pins[b].lon, lon, tilt, CENTER, RADIUS)
-      return middle && heartAt(pins, middle.x, middle.y, lon, tilt, CENTER, RADIUS) === b
-    })
-    from = a
-  }
-  expect(to).toBeGreaterThanOrEqual(0)
+  // Face Europe, where the hearts crowd together, by picking the place with the most neighbors.
+  const near = (a: number) => pins.filter((pin) => Math.hypot(pin.lat - pins[a].lat, pin.lon - pins[a].lon) < 6).length
+  const from = pins.reduce((best, _, i) => (near(i) > near(best) ? i : best), 0)
   await places.nth(from).click()
   await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
-  const box = (await canvas.boundingBox())!
-  const middle = heartMiddle(pins[to].lat, pins[to].lon, view(from).lon, view(from).tilt, CENTER, RADIUS)!
-  const at = { x: (middle.x / SIZE) * box.width, y: (middle.y / SIZE) * box.height }
+  const viewOf = (i: number) => ({ lon: pins[i].lon, tilt: Math.max(-45, Math.min(55, pins[i].lat)) })
+  const view = viewOf(from)
 
-  // With a mouse, dragging from the heart turns the globe and picks nothing new.
+  // Every pink pixel on the globe belongs to the heart drawn on top there: tapping it picks that heart's place.
+  const pink = await pinkPixels(page)
+  expect(pink.length).toBeGreaterThan(20)
+  /** The places whose hearts cover a pixel in this view (from where each heart is drawn, not from the tap code). */
+  const covering = ([x, y]: [number, number], { lon, tilt } = view) =>
+    pins.flatMap((pin, i) => {
+      const middle = heartMiddle(pin.lat, pin.lon, lon, tilt, CENTER, RADIUS)
+      const cell = middle && HEART[y - (middle.y - 3)]?.[x - (middle.x - 3.5)]
+      return cell && cell !== '.' ? [i] : []
+    })
+  // Try a pixel from each heart that shows any pink, so the crowded ones get tapped too.
+  const tried = new Set<number>()
+  for (const pixel of pink) {
+    const under = covering(pixel).filter((i) => i !== from)
+    if (!under.length) continue
+    const top = under[under.length - 1] // the last listed is drawn last, on top
+    if (tried.has(top)) continue
+    tried.add(top)
+    await places.nth(from).click() // back to the same view
+    await canvas.click({ position: position(pixel) })
+    expect(await pressed(), `tapping (${pixel}) should pick ${placeLabel(pins[top])}`).toBe(top)
+  }
+  expect(tried.size).toBeGreaterThan(2)
+  await expect(globe.locator('.globe-picked p').first()).toHaveText(`From ${placeLabel(pins[[...tried].at(-1)!])}:`)
+
+  // Where the picked heart covers another, tapping it again picks the one underneath (so places that share a heart
+  // can all be reached). Find a place whose heart, once picked, covers another's.
+  const spot = pins
+    .map((_, i) => {
+      const middle = heartMiddle(pins[i].lat, pins[i].lon, viewOf(i).lon, viewOf(i).tilt, CENTER, RADIUS)!
+      const pixels = HEART.flatMap((line, dy) => [...line].flatMap((cell, dx) => (cell === '.' ? [] : [[middle.x - 3.5 + dx, middle.y - 3 + dy] as [number, number]])))
+      const pixel = pixels.find((p) => covering(p, viewOf(i)).length > 1 && covering(p, viewOf(i)).every((j) => j <= i))
+      return pixel && { i, pixel }
+    })
+    .find(Boolean)
+  expect(spot, 'a picked heart that covers another').toBeDefined()
+  const { i: top, pixel } = spot!
+  await places.nth(top).click()
+  // It's the picked yellow there, so it's drawn on top.
+  expect(await yellowPixelsAt(page)).toContainEqual(pixel)
+  await canvas.click({ position: position(pixel) })
+  expect(covering(pixel, viewOf(top)).filter((j) => j !== top)).toContain(await pressed())
+
+  // With a mouse, dragging from a heart turns the globe and picks nothing new.
   // (Playwright can't drag on the phone, which only taps.)
   if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
+    await places.nth(from).click()
+    const [pixel] = await pinkPixels(page)
+    const box = (await canvas.boundingBox())!
+    const at = position(pixel)
     const still = await globePixels(page)
     await page.mouse.move(box.x + at.x, box.y + at.y)
     await page.mouse.down()
@@ -354,16 +422,7 @@ test('tapping a heart on the globe picks its place, and dragging from one only t
     await page.mouse.up()
     await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
     expect(await globePixels(page)).not.toBe(still)
-    // Put it back.
-    await places.nth(from).click()
   }
-
-  // Tap the heart.
-  await canvas.click({ position: at })
-  await expect(places.nth(to)).toHaveAttribute('aria-pressed', 'true')
-  await expect(globe.locator('.globe-picked p').first()).toHaveText(`From ${placeLabel(pins[to])}:`)
-  const vineyard = pins[to].posts.map((post) => VINEYARDS[post.slug]).find(Boolean)
-  if (vineyard) await expect(globe.getByRole('link', { name: 'See it on Google Earth ↗' }).first()).toBeVisible()
 })
 
 test('someone who turns off motion can still press Spin to turn the globe', async ({ page }) => {
@@ -373,6 +432,6 @@ test('someone who turns off motion can still press Spin to turn the globe', asyn
   await globe.scrollIntoViewIfNeeded()
   const first = await globePixels(page)
   await globe.getByRole('button', { name: /Spin/ }).click()
-  await expect(globe.getByRole('button', { name: /Pause/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(globe.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
   await expect.poll(() => globePixels(page)).not.toBe(first)
 })

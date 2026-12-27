@@ -14,13 +14,15 @@ import { useWineAddress } from '../hooks/useWineAddress'
 import { href } from '../router'
 import { newsletterSubscribeUrl, wineNewsletter } from '../site'
 
+// The posts never change while the page is open, so they're sorted once (and the globe isn't rebuilt on every render).
+const sorted = newestFirst(winePosts)
+const bottles = sorted.filter((post) => post.kind === 'tasting' && post.wine)
+const guides = sorted.filter((post) => post.kind === 'guide')
+
 /** /wine (genzwithaglass.com): the rack of tasting notes, the guides, the full cellar list, and a globe of where the bottles are from. */
 export default function WinePage({ slug }: { slug?: string }) {
   useFocusReturn(slug)
   const subscribe = newsletterSubscribeUrl(wineNewsletter.substackUrl)
-  const sorted = newestFirst(winePosts)
-  const bottles = sorted.filter((post) => post.kind === 'tasting' && post.wine)
-  const guides = sorted.filter((post) => post.kind === 'guide')
   const index = slug ? sorted.findIndex((post) => post.slug === slug) : -1
   const open = index >= 0 ? sorted[index] : undefined
   const { filters, setFilters, listing, setListing } = useWineAddress(slug)

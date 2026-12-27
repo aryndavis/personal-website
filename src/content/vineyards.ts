@@ -2,6 +2,8 @@
 // note's slug. `exact` is true only when the spot is a vineyard named as a source for that wine; otherwise it's a
 // vineyard close by in the same area, because the producer doesn't publish which one. Researched December 2026 from
 // producer and importer pages, appellation maps, and OpenStreetMap, then checked on satellite images.
+// Tobin James Radiance is left out for now: its note says Santa Barbara County, but the closest match found for its
+// grapes was Monterey County, so it waits until the bottle settles which.
 
 export type Vineyard = {
   /** What the spot is, as shown on the page. */
@@ -10,6 +12,8 @@ export type Vineyard = {
   lon: number
   /** The wine's own vineyard (true), or one nearby that stands in for it (false). */
   exact: boolean
+  /** What grows there, when it isn't grapes (a rice wine's rice fields). */
+  crop?: 'rice'
 }
 
 export const VINEYARDS: Record<string, Vineyard> = {
@@ -19,8 +23,7 @@ export const VINEYARDS: Record<string, Vineyard> = {
   'rukatac-bura-2025': { name: 'Inland Pelješac, by Potomje', lat: 42.948, lon: 17.33598, exact: false },
   'andrias-gvino-2023': { name: 'Khashmi, Kakheti', lat: 41.7535, lon: 45.18416, exact: false },
   'selbach-incline-2024': { name: 'Zeltinger Schlossberg, Mosel', lat: 49.95174, lon: 7.02651, exact: false },
-  'tobin-james-radiance-chardonnay-2023': { name: 'Salinas Valley, Monterey County', lat: 36.434, lon: -121.45126, exact: false },
-  'song-cai-tung-toe-sparkling-rice-wine-rose-nv': { name: 'Rice fields in Điện Biên', lat: 21.355, lon: 103.015, exact: false },
+  'song-cai-tung-toe-sparkling-rice-wine-rose-nv': { name: 'the Mường Thanh valley, Điện Biên', lat: 21.355, lon: 103.015, exact: false, crop: 'rice' },
   'shofang-2025': { name: 'Fengjiashan, Qinhuangdao', lat: 39.80109, lon: 119.10965, exact: false },
   'tobin-james-silver-reserve-2021': { name: 'Tobin James estate, Paso Robles', lat: 35.65314, lon: -120.53023, exact: false },
   'frisk-prickly-riesling-2026': { name: 'Alpine Valleys, Victoria', lat: -36.52174, lon: 146.68349, exact: false },

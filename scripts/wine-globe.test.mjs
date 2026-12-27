@@ -2,7 +2,7 @@
 // the globe turns the short way round, and the land grid has land where land is.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CENTER, heartAt, heartMiddle, isLand, project, RADIUS, turnToward } from '../src/components/wine/globeMath.ts'
+import { CENTER, drawOrder, HEART, heartAt, heartMiddle, isLand, project, RADIUS, turnToward } from '../src/components/wine/globeMath.ts'
 import { LAND_BITS, LAND_COLS, LAND_ROWS } from '../src/components/wine/globeLand.ts'
 import { winePosts } from '../src/content/wine.ts'
 import { pinsFor, placeOf } from '../src/content/winePlaces.ts'
@@ -22,7 +22,7 @@ test('a region lands on its most specific known place', () => {
 
 test('a place must agree with the region’s country', () => {
   assert.deepEqual(placeOf('Victoria, Australia'), { name: 'Victoria', country: 'Australia', lat: -37, lon: 144.5 })
-  // Victoria in Canada isn't the Australian state: it falls back to the middle of Canada.
+  // Victoria in Canada isn't the Australian state: it falls back to the next part, British Columbia.
   assert.deepEqual(placeOf('Victoria, British Columbia, Canada'), { name: 'British Columbia', country: 'Canada', lat: 49.9, lon: -119.5 })
 })
 
@@ -109,10 +109,12 @@ test('every vineyard belongs to a bottle on the rack, sits near that bottle’s 
   for (const [slug, vineyard] of Object.entries(VINEYARDS)) {
     const post = bottles.get(slug)
     assert.ok(post, `${slug} isn't a tasting note`)
-    // A vineyard is in the same part of the world as the region the note names (within about 600 km).
+    // A vineyard is close to the place the note names (within 120 km), so its link and the heart agree. Frisk's note
+    // names a whole state, Victoria, so its heart is in the state's middle and the Alpine Valleys are 200 km off.
     const place = placeOf(post.wine.region)
     const km = Math.hypot(vineyard.lat - place.lat, (vineyard.lon - place.lon) * Math.cos((place.lat * Math.PI) / 180)) * 111
-    assert.ok(km < 600, `${slug} is ${Math.round(km)} km from ${place.name}`)
+    const limit = slug === 'frisk-prickly-riesling-2026' ? 250 : 120
+    assert.ok(km < limit, `${slug} is ${Math.round(km)} km from ${place.name}`)
     assert.equal(typeof vineyard.exact, 'boolean')
   }
   assert.equal(
@@ -129,15 +131,17 @@ test('every climate belongs to a vineyard, with twelve months, and its line is i
     assert.equal(climate.monthlyC.length, 12, slug)
     assert.ok(climate.source.startsWith('https://'), slug)
   }
-  // Sion's published 1991–2020 averages: April to October is 11.3 to 10.7 °C (15.93 °C, 60.7 °F), and 583 mm of rain.
+  // Sion's published 1991–2020 averages: April to October is 11.3 to 10.7 °C (16.07 °C, 60.9 °F), and 583 mm of rain.
   assert.deepEqual(climateFacts(CLIMATE['dole-2021'], 46.2), { season: 'April to October', seasonF: 61, rainInches: 23, miles: 'about a mile' })
   // South of the equator the season is October to April: Wangaratta's is 14.0 to 14.6 °C (18.9 °C, 66 °F).
   assert.deepEqual(climateFacts(CLIMATE['frisk-prickly-riesling-2026'], -36.5), { season: 'October to April', seasonF: 66, rainInches: 23, miles: '22 miles' })
   // A station with no yearly rain total shows no rain.
   assert.equal(climateFacts(CLIMATE['melascone-2023'], 45.6).rainInches, null)
+  // Điện Biên's rice grows all year, so every month counts: 22.2 °C (72 °F), and 1,784 mm (70 inches) of rain.
+  assert.deepEqual(climateFacts(CLIMATE['song-cai-tung-toe-sparkling-rice-wine-rose-nv'], 21.4), { season: 'all year', seasonF: 72, rainInches: 70, miles: 'about a mile' })
 })
 
-test('a tap finds the heart under it: the nearest facing heart within reach, and none round the back', () => {
+test('a tap finds the heart under it, a near miss finds the closest heart, and nothing round the back counts', () => {
   const sion = { lat: 46.23, lon: 7.36 }
   const alba = { lat: 44.7, lon: 8.03 }
   const napa = { lat: 38.3, lon: -122.3 }
@@ -145,14 +149,53 @@ test('a tap finds the heart under it: the nearest facing heart within reach, and
   // Facing Sion, its heart sits in the middle of the globe, two pixels above the place so the heart's point marks it.
   const middle = heartMiddle(sion.lat, sion.lon, sion.lon, sion.lat, CENTER, RADIUS)
   assert.deepEqual(middle, { x: CENTER + 0.5, y: CENTER - 2 })
-  assert.equal(heartAt(places, middle.x, middle.y, sion.lon, sion.lat, CENTER, RADIUS), 0)
-  // Alba's heart is a couple of pixels south and east: a tap on it picks Alba, not Sion, though Sion is in reach.
+  // Alone, a tap on its middle picks Sion.
+  assert.equal(heartAt([sion, napa], middle.x, middle.y, sion.lon, sion.lat, CENTER, RADIUS), 0)
+  // Alba's heart is drawn after Sion's, overlapping it, so where Alba covers Sion's middle a tap picks Alba, as seen.
   const albaMiddle = heartMiddle(alba.lat, alba.lon, sion.lon, sion.lat, CENTER, RADIUS)
   assert.ok(Math.hypot(albaMiddle.x - middle.x, albaMiddle.y - middle.y) < 6)
+  assert.equal(heartAt(places, middle.x, middle.y, sion.lon, sion.lat, CENTER, RADIUS), 1)
   assert.equal(heartAt(places, albaMiddle.x, albaMiddle.y, sion.lon, sion.lat, CENTER, RADIUS), 1)
+  // A tap that misses every heart by a pixel or two picks the closest: just left of Sion's heart picks Sion.
+  assert.equal(heartAt(places, middle.x - 5, middle.y, sion.lon, sion.lat, CENTER, RADIUS), 0)
   // Napa faces away, so it has no heart and a tap where it would be picks nothing.
   assert.equal(heartMiddle(napa.lat, napa.lon, sion.lon, sion.lat, CENTER, RADIUS), undefined)
   // Out in the ocean, more than six pixels from any heart, nothing is picked.
   assert.equal(heartAt(places, middle.x + 20, middle.y + 20, sion.lon, sion.lat, CENTER, RADIUS), -1)
   assert.equal(heartAt(places, middle.x + 6.5, middle.y, sion.lon, sion.lat, CENTER, RADIUS), -1)
+})
+
+test('a tap picks the heart drawn on top where it lands, and tapping the picked heart again reaches the one under it', () => {
+  const pins = pinsFor(winePosts.filter((post) => post.kind === 'tasting' && post.wine))
+  // Paint the hearts the way the globe does, as the owner of each pixel, at the default view and facing Europe.
+  for (const [lon, tilt, picked] of [[10, 18, -1], [8, 45, -1], [8, 45, 3]]) {
+    const owner = new Map()
+    for (const i of drawOrder(pins.length, picked)) {
+      const middle = heartMiddle(pins[i].lat, pins[i].lon, lon, tilt, CENTER, RADIUS)
+      if (!middle) continue
+      HEART.forEach((line, dy) => [...line].forEach((cell, dx) => cell !== '.' && owner.set(`${middle.x - 3.5 + dx},${middle.y - 3 + dy}`, i)))
+    }
+    assert.ok(owner.size > 100)
+    for (const [key, i] of owner) {
+      const [x, y] = key.split(',').map(Number)
+      // Anywhere in the pixel, the place shown there is picked (the picked heart itself may hand over to one beneath).
+      for (const [ox, oy] of [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9]]) {
+        const got = heartAt(pins, x + ox, y + oy, lon, tilt, CENTER, RADIUS, picked)
+        if (i === picked) assert.ok(got >= 0, `nothing at ${key}`)
+        else assert.equal(got, i, `at ${key} (${lon}, ${tilt}) shows ${pins[i].name} but picks ${pins[got]?.name}`)
+      }
+    }
+  }
+})
+
+test('two places that share a heart can both be reached by tapping it twice', () => {
+  const barolo = { lat: 44.61, lon: 7.94 }
+  const masserano = { lat: 45.6, lon: 8.22 }
+  const places = [barolo, masserano]
+  const a = heartMiddle(barolo.lat, barolo.lon, 10, 18, CENTER, RADIUS)
+  assert.deepEqual(a, heartMiddle(masserano.lat, masserano.lon, 10, 18, CENTER, RADIUS), 'they share a heart at this view')
+  // Masserano is drawn on top, so the first tap picks it; tapping it again picks Barolo, and again Masserano.
+  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS), 1)
+  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS, 1), 0)
+  assert.equal(heartAt(places, a.x, a.y, 10, 18, CENTER, RADIUS, 0), 1)
 })
