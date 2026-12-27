@@ -1020,6 +1020,65 @@ button.pixel-button:active {
   opacity: 0.75;
 }
 
+/* The globe under the cellar: a heart on every place a bottle came from. */
+.wine-globe {
+  max-width: 720px;
+  margin-block: 40px 24px;
+  margin-left: auto;
+  rotate: 0.5deg;
+}
+
+.globe-count {
+  margin: 0 0 14px;
+  font: 1.2rem/1.2 var(--terminal);
+}
+
+.globe-layout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px 28px;
+  align-items: start;
+}
+
+.globe-stage {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+/* Drawn at 80×80 and scaled up 3× with crisp pixels. Sideways drags turn it; the page still scrolls up and down. */
+.globe-canvas {
+  width: 240px;
+  height: 240px;
+  image-rendering: pixelated;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.globe-canvas:active {
+  cursor: grabbing;
+}
+
+.globe-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.globe-picked {
+  margin: 0;
+  min-height: 2.6em;
+}
+
+@media (max-width: 640px) {
+  .globe-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .error-window {
   max-width: 460px;
   margin-bottom: 40px;

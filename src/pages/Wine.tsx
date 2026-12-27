@@ -6,6 +6,7 @@ import CellarIndex from '../components/wine/CellarIndex'
 import { section } from '../components/wine/display'
 import GuideBoard from '../components/wine/GuideBoard'
 import TastingCard from '../components/wine/TastingCard'
+import WineGlobe from '../components/wine/WineGlobe'
 import WineRack from '../components/wine/WineRack'
 import { newestFirst } from '../content/types'
 import { winePosts } from '../content/wine'
@@ -13,7 +14,7 @@ import { useWineAddress } from '../hooks/useWineAddress'
 import { href } from '../router'
 import { newsletterSubscribeUrl, wineNewsletter } from '../site'
 
-/** /wine (genzwithaglass.com): the rack of tasting notes, the guides, and the full cellar list. */
+/** /wine (genzwithaglass.com): the rack of tasting notes, the guides, the full cellar list, and a globe of where the bottles are from. */
 export default function WinePage({ slug }: { slug?: string }) {
   useFocusReturn(slug)
   const subscribe = newsletterSubscribeUrl(wineNewsletter.substackUrl)
@@ -72,6 +73,8 @@ export default function WinePage({ slug }: { slug?: string }) {
       <GuideBoard guides={guides} />
 
       <CellarIndex sorted={sorted} listing={listing} setListing={setListing} />
+
+      <WineGlobe bottles={bottles} />
 
       {open && (
         <PostDialog
