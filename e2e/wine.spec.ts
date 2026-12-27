@@ -1,6 +1,7 @@
 // Gen Z With A Glass as a reader uses it: the rack of bottles, the filters, a bottle's tasting card, the guides,
 // the cellar list, the globe of where the bottles are from, the RSS feed, and the newsletter link. Expected counts come from the wine content itself.
 import { winePosts } from '../src/content/wine'
+import { CLIMATE, climateFacts } from '../src/content/vineyardClimate'
 import { googleEarthUrl, VINEYARDS } from '../src/content/vineyards'
 import { pinsFor } from '../src/content/winePlaces'
 import { expect, markPage, open, stillSamePage, test, wineUrl, WINE } from './fixtures'
@@ -271,6 +272,12 @@ test('under the cellar, a globe lists every place a bottle came from, and pickin
       continue
     }
     await expect(item.locator('.globe-vineyard')).toContainText(`${vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}${vineyard.name}`)
+    const climate = CLIMATE[post.slug]
+    if (climate) {
+      const facts = climateFacts(climate, vineyard.lat)
+      await expect(item.locator('.globe-climate')).toContainText(`Growing season (${facts.season}): ${facts.seasonF}°F on average`)
+      await expect(item.locator('.globe-climate')).toContainText(`from the ${climate.station} weather station, ${facts.miles} away.`)
+    }
     const earth = item.getByRole('link', { name: 'See it on Google Earth ↗' })
     await expect(earth).toHaveAttribute('href', googleEarthUrl(vineyard))
     await expect(earth).toHaveAttribute('target', '_blank')

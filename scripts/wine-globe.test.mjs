@@ -120,3 +120,19 @@ test('every vineyard belongs to a bottle on the rack, sits near that bottle’s 
     'https://earth.google.com/web/@46.22917,7.34121,0a,1800d,35y,0h,60t,0r',
   )
 })
+
+test('every climate belongs to a vineyard, with twelve months, and its line is in °F, inches, and miles', async () => {
+  const { CLIMATE, climateFacts } = await import('../src/content/vineyardClimate.ts')
+  const { VINEYARDS } = await import('../src/content/vineyards.ts')
+  for (const [slug, climate] of Object.entries(CLIMATE)) {
+    assert.ok(VINEYARDS[slug], `${slug} has a climate but no vineyard`)
+    assert.equal(climate.monthlyC.length, 12, slug)
+    assert.ok(climate.source.startsWith('https://'), slug)
+  }
+  // Sion's published 1991–2020 averages: April to October is 11.3 to 10.7 °C (15.93 °C, 60.7 °F), and 583 mm of rain.
+  assert.deepEqual(climateFacts(CLIMATE['dole-2021'], 46.2), { season: 'April to October', seasonF: 61, rainInches: 23, miles: 'about a mile' })
+  // South of the equator the season is October to April: Wangaratta's is 14.0 to 14.6 °C (18.9 °C, 66 °F).
+  assert.deepEqual(climateFacts(CLIMATE['frisk-prickly-riesling-2026'], -36.5), { season: 'October to April', seasonF: 66, rainInches: 23, miles: '22 miles' })
+  // A station with no yearly rain total shows no rain.
+  assert.equal(climateFacts(CLIMATE['melascone-2023'], 45.6).rainInches, null)
+})

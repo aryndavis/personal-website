@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { WinePost } from '../../content/types'
+import { CLIMATE, climateFacts, type StationClimate } from '../../content/vineyardClimate'
 import { googleEarthUrl, VINEYARDS } from '../../content/vineyards'
 import { pinsFor, type Pin } from '../../content/winePlaces'
 import PixelWindow from '../PixelWindow'
@@ -88,6 +89,21 @@ function draw(ctx: CanvasRenderingContext2D, centerLon: number, tilt: number, pi
   ctx.putImageData(image, 0, 0)
 }
 
+
+/** The growing season near a vineyard, in °F and inches, and which weather station it's from. */
+function ClimateLine({ climate, lat }: { climate: StationClimate; lat: number }) {
+  const facts = climateFacts(climate, lat)
+  const period = climate.period === 'long-term' ? 'Long-term averages' : `${climate.period} averages`
+  return (
+    <p className="globe-climate">
+      Growing season ({facts.season}): {facts.seasonF}°F on average
+      {facts.rainInches !== null && `, with ${facts.rainInches} inches of rain a year`}.{' '}
+      <span className="globe-station">
+        {period} from the {climate.station} weather station, {facts.miles} away.
+      </span>
+    </p>
+  )
+}
 
 /** A little spinning globe with a heart at every place a bottle on the rack came from. */
 export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
@@ -201,9 +217,11 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
                 <ul className="globe-wines">
                   {chosen.posts.map((post) => {
                     const vineyard = VINEYARDS[post.slug]
+                    const climate = CLIMATE[post.slug]
                     return (
                       <li key={post.slug}>
                         <a href={postLink(post)}>{post.title}</a>
+                        {climate && vineyard && <ClimateLine climate={climate} lat={vineyard.lat} />}
                         {vineyard && (
                           <p className="globe-vineyard">
                             {vineyard.exact ? 'Its vineyard: ' : 'A vineyard nearby: '}
