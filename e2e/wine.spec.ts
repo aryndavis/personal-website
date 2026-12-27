@@ -363,11 +363,19 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
   const size = await canvas.evaluate((el: HTMLCanvasElement) => ({ width: el.clientWidth, height: el.clientHeight }))
   const position = ([x, y]: [number, number]) => ({ x: ((x + 0.5) / SIZE) * size.width, y: ((y + 0.5) / SIZE) * size.height })
   const pressed = async () => (await places.evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-pressed')))).indexOf('true')
+  // Turn to a place with its button, then wait for the globe to draw it. On a phone the buttons sit below the globe,
+  // so tapping one can scroll the globe off screen, where it doesn't draw; and it draws on the next frame, which a
+  // test (unlike a person) can beat. So bring it back into view and wait until it holds still.
+  const face = async (i: number) => {
+    await places.nth(i).click()
+    await canvas.scrollIntoViewIfNeeded()
+    await settledPixels(page)
+  }
 
   // Face Europe, where the hearts crowd together, by picking the place with the most neighbors.
   const near = (a: number) => pins.filter((pin) => Math.hypot(pin.lat - pins[a].lat, pin.lon - pins[a].lon) < 6).length
   const from = pins.reduce((best, _, i) => (near(i) > near(best) ? i : best), 0)
-  await places.nth(from).click()
+  await face(from)
   await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
   const viewOf = (i: number) => ({ lon: pins[i].lon, tilt: Math.max(-45, Math.min(55, pins[i].lat)) })
   const view = viewOf(from)
@@ -390,7 +398,7 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
     const top = under[under.length - 1] // the last listed is drawn last, on top
     if (tried.has(top)) continue
     tried.add(top)
-    await places.nth(from).click() // back to the same view
+    await face(from) // back to the same view
     await canvas.click({ position: position(pixel) })
     expect(await pressed(), `tapping (${pixel}) should pick ${placeLabel(pins[top])}`).toBe(top)
   }
@@ -407,24 +415,24 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
     .map((s) => ({ ...s, stack: covering(s.pixel, viewOf(s.i)) }))
     .reduce((best, s) => (s.stack.length > best.stack.length ? s : best))
   expect(spot.stack.length, 'some hearts pile up').toBeGreaterThan(2)
-  await places.nth(spot.i).click()
+  await face(spot.i)
   const before = await settledPixels(page)
   const reached = new Set<number>()
   for (let n = 0; n < spot.stack.length; n++) {
     await canvas.click({ position: position(spot.pixel) })
     reached.add(await pressed())
     // The newly picked heart is the one showing there now, in yellow.
-    expect(await yellowPixelsAt(page)).toContainEqual(spot.pixel)
+    await expect.poll(() => yellowPixelsAt(page)).toContainEqual(spot.pixel)
   }
   expect([...reached].sort((a, b) => a - b)).toEqual(spot.stack)
   // Only the yellow heart moved: the globe didn't turn.
-  await places.nth(spot.i).click()
+  await face(spot.i)
   expect(await settledPixels(page)).toBe(before)
 
   // With a mouse, dragging from a heart turns the globe and picks nothing new.
   // (Playwright can't drag on the phone, which only taps.)
   if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
-    await places.nth(from).click()
+    await face(from)
     const [pixel] = await pinkPixels(page)
     const box = (await canvas.boundingBox())!
     const at = position(pixel)
@@ -434,7 +442,7 @@ test('tapping a heart on the globe picks the place drawn there, and dragging fro
     await page.mouse.move(box.x + at.x + 40, box.y + at.y, { steps: 5 })
     await page.mouse.up()
     await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
-    expect(await globePixels(page)).not.toBe(still)
+    await expect.poll(() => globePixels(page)).not.toBe(still)
   }
 })
 
