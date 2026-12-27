@@ -3,7 +3,8 @@
 // (public domain), from the world-atlas package. The page only ships the grid (about 2 KB), never the map.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { feature } from 'topojson-client'
 
 export const STEP = 2 // degrees per cell
@@ -30,18 +31,22 @@ export const unwrap = (ring) => {
  */
 export function closeAroundPole(ring) {
   const [first, last] = [ring[0], ring[ring.length - 1]]
-  if (Math.abs(last[0] - first[0]) < 180) return ring
+  if (Math.abs(last[0] - first[0]) < 360) return ring
   const pole = ring.reduce((sum, [, lat]) => sum + lat, 0) < 0 ? -90 : 90
   return [...ring, [last[0], pole], [first[0], pole]]
 }
 
-/** Natural Earth's land, as polygons of unwrapped rings. */
+/** GeoJSON features' polygons (a Polygon is one, a MultiPolygon several), each ring unwrapped and closed. */
+export const polygonsOf = (features) =>
+  features
+    .flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates))
+    .map((rings) => rings.map((ring) => closeAroundPole(unwrap(ring))))
+
+/** Natural Earth's land, as polygons. */
 export function landPolygons() {
   const require = createRequire(import.meta.url)
-  const topology = JSON.parse(readFileSync(require.resolve('world-atlas/land-110m.json'), 'utf8'))
-  return feature(topology, topology.objects.land)
-    .features.flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates))
-    .map((rings) => rings.map((ring) => closeAroundPole(unwrap(ring))))
+  const topology = JSON.parse(readFileSync(require.resolve('world-atlas/land-110m.json')))
+  return polygonsOf(feature(topology, topology.objects.land).features)
 }
 
 /** Whether a point is inside a ring (even-odd rule, on longitude and latitude as a flat plane). */
@@ -69,7 +74,7 @@ export function isLandCell(polygons, row, col) {
 }
 
 /** The whole grid, one bit per cell, row by row, lowest bit first, and how many cells are land. */
-export function landGrid(polygons = landPolygons()) {
+export function landGrid(polygons) {
   const bits = new Uint8Array(Math.ceil((COLS * ROWS) / 8))
   let count = 0
   for (let row = 0; row < ROWS; row++) {
@@ -93,8 +98,15 @@ export const LAND_ROWS = ${ROWS}
 export const LAND_BITS = '${Buffer.from(bits).toString('base64')}'
 `
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { bits, count } = landGrid()
-  writeFileSync(new URL('../src/components/wine/globeLand.ts', import.meta.url), landFile(bits))
-  console.log(`${count} of ${COLS * ROWS} cells are land`)
+export const OUTPUT = new URL('../src/components/wine/globeLand.ts', import.meta.url)
+
+/** Make the grid and write globeLand.ts. */
+export function generate({ polygons = landPolygons(), write = writeFileSync, log = console.log } = {}) {
+  const { bits, count } = landGrid(polygons)
+  write(OUTPUT, landFile(bits))
+  log(`${count} of ${COLS * ROWS} cells are land`)
 }
+
+// Run only as a script (`node scripts/globe-land.mjs`), not when tests import the functions above.
+// Stryker disable next-line all: the command-line check can't run from a test; generate() itself is tested.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) generate()
