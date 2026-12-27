@@ -1059,6 +1059,10 @@ button.pixel-button:active {
   cursor: grabbing;
 }
 
+.globe-canvas.over-heart {
+  cursor: pointer;
+}
+
 .globe-places {
   display: flex;
   flex-wrap: wrap;

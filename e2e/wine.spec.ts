@@ -4,6 +4,7 @@ import { winePosts } from '../src/content/wine'
 import { CLIMATE, climateFacts } from '../src/content/vineyardClimate'
 import { googleEarthUrl, VINEYARDS } from '../src/content/vineyards'
 import { pinsFor } from '../src/content/winePlaces'
+import { CENTER, heartAt, heartMiddle, RADIUS, SIZE } from '../src/components/wine/globeMath'
 import { expect, markPage, open, stillSamePage, test, wineUrl, WINE } from './fixtures'
 
 const tastings = winePosts.filter((post) => post.kind === 'tasting' && post.wine)
@@ -234,14 +235,14 @@ const yellowPixels = (page: import('@playwright/test').Page) =>
     return count
   })
 
-test('under the cellar, a globe lists every place a bottle came from, and picking one turns to it and links its wines', async ({ page }) => {
+test('under the tasting notes, a globe lists every place a bottle came from, and picking one turns to it and links its wines', async ({ page }) => {
   await open(page, wineUrl())
   const globe = page.locator('.wine-globe')
   // It only spins while it's on screen, so scroll to it.
   await globe.scrollIntoViewIfNeeded()
   await expect(globe.getByRole('heading', { name: 'Where my wines are from' })).toBeVisible()
-  // It comes right after the cellar list.
-  expect(await page.locator('.archive + .wine-globe').count()).toBe(1)
+  // It sits between the tasting notes and the guides.
+  expect(await page.locator('.rack-window + .wine-globe + .guides').count()).toBe(1)
   const countries = new Set(pins.map((pin) => pin.country)).size
   await expect(globe.locator('.globe-count')).toHaveText(`${tastings.length} bottles from ${pins.length} places in ${countries} countries`)
   const places = globe.getByRole('list', { name: 'Places' }).getByRole('button')
@@ -313,6 +314,56 @@ test('the globe stays still for people who turn off motion, and Pause stops it f
   const paused = await globePixels(page)
   await page.waitForTimeout(700)
   expect(await globePixels(page)).toBe(paused)
+})
+
+test('tapping a heart on the globe picks its place, and dragging from one only turns the globe', async ({ page }) => {
+  // Motion off, so the globe jumps to a picked place and holds still where the test can find each heart.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, wineUrl())
+  const globe = page.locator('.wine-globe')
+  await globe.scrollIntoViewIfNeeded()
+  const places = globe.getByRole('list', { name: 'Places' }).getByRole('button')
+  const canvas = globe.locator('.globe-canvas')
+
+  // Pick a place by its button, then find another place's heart in that view.
+  const view = (i: number) => ({ lon: pins[i].lon, tilt: Math.max(-45, Math.min(55, pins[i].lat)) })
+  let from = -1
+  let to = -1
+  for (let a = 0; a < pins.length && to < 0; a++) {
+    const { lon, tilt } = view(a)
+    to = pins.findIndex((_, b) => {
+      const middle = b !== a && heartMiddle(pins[b].lat, pins[b].lon, lon, tilt, CENTER, RADIUS)
+      return middle && heartAt(pins, middle.x, middle.y, lon, tilt, CENTER, RADIUS) === b
+    })
+    from = a
+  }
+  expect(to).toBeGreaterThanOrEqual(0)
+  await places.nth(from).click()
+  await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
+  const box = (await canvas.boundingBox())!
+  const middle = heartMiddle(pins[to].lat, pins[to].lon, view(from).lon, view(from).tilt, CENTER, RADIUS)!
+  const at = { x: (middle.x / SIZE) * box.width, y: (middle.y / SIZE) * box.height }
+
+  // With a mouse, dragging from the heart turns the globe and picks nothing new.
+  // (Playwright can't drag on the phone, which only taps.)
+  if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
+    const still = await globePixels(page)
+    await page.mouse.move(box.x + at.x, box.y + at.y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + at.x + 40, box.y + at.y, { steps: 5 })
+    await page.mouse.up()
+    await expect(places.nth(from)).toHaveAttribute('aria-pressed', 'true')
+    expect(await globePixels(page)).not.toBe(still)
+    // Put it back.
+    await places.nth(from).click()
+  }
+
+  // Tap the heart.
+  await canvas.click({ position: at })
+  await expect(places.nth(to)).toHaveAttribute('aria-pressed', 'true')
+  await expect(globe.locator('.globe-picked p').first()).toHaveText(`From ${placeLabel(pins[to])}:`)
+  const vineyard = pins[to].posts.map((post) => VINEYARDS[post.slug]).find(Boolean)
+  if (vineyard) await expect(globe.getByRole('link', { name: 'See it on Google Earth ↗' }).first()).toBeVisible()
 })
 
 test('someone who turns off motion can still press Spin to turn the globe', async ({ page }) => {

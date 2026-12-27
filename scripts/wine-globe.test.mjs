@@ -2,7 +2,7 @@
 // the globe turns the short way round, and the land grid has land where land is.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isLand, project, turnToward } from '../src/components/wine/globeMath.ts'
+import { CENTER, heartAt, heartMiddle, isLand, project, RADIUS, turnToward } from '../src/components/wine/globeMath.ts'
 import { LAND_BITS, LAND_COLS, LAND_ROWS } from '../src/components/wine/globeLand.ts'
 import { winePosts } from '../src/content/wine.ts'
 import { pinsFor, placeOf } from '../src/content/winePlaces.ts'
@@ -135,4 +135,24 @@ test('every climate belongs to a vineyard, with twelve months, and its line is i
   assert.deepEqual(climateFacts(CLIMATE['frisk-prickly-riesling-2026'], -36.5), { season: 'October to April', seasonF: 66, rainInches: 23, miles: '22 miles' })
   // A station with no yearly rain total shows no rain.
   assert.equal(climateFacts(CLIMATE['melascone-2023'], 45.6).rainInches, null)
+})
+
+test('a tap finds the heart under it: the nearest facing heart within reach, and none round the back', () => {
+  const sion = { lat: 46.23, lon: 7.36 }
+  const alba = { lat: 44.7, lon: 8.03 }
+  const napa = { lat: 38.3, lon: -122.3 }
+  const places = [sion, alba, napa]
+  // Facing Sion, its heart sits in the middle of the globe, two pixels above the place so the heart's point marks it.
+  const middle = heartMiddle(sion.lat, sion.lon, sion.lon, sion.lat, CENTER, RADIUS)
+  assert.deepEqual(middle, { x: CENTER + 0.5, y: CENTER - 2 })
+  assert.equal(heartAt(places, middle.x, middle.y, sion.lon, sion.lat, CENTER, RADIUS), 0)
+  // Alba's heart is a couple of pixels south and east: a tap on it picks Alba, not Sion, though Sion is in reach.
+  const albaMiddle = heartMiddle(alba.lat, alba.lon, sion.lon, sion.lat, CENTER, RADIUS)
+  assert.ok(Math.hypot(albaMiddle.x - middle.x, albaMiddle.y - middle.y) < 6)
+  assert.equal(heartAt(places, albaMiddle.x, albaMiddle.y, sion.lon, sion.lat, CENTER, RADIUS), 1)
+  // Napa faces away, so it has no heart and a tap where it would be picks nothing.
+  assert.equal(heartMiddle(napa.lat, napa.lon, sion.lon, sion.lat, CENTER, RADIUS), undefined)
+  // Out in the ocean, more than six pixels from any heart, nothing is picked.
+  assert.equal(heartAt(places, middle.x + 20, middle.y + 20, sion.lon, sion.lat, CENTER, RADIUS), -1)
+  assert.equal(heartAt(places, middle.x + 6.5, middle.y, sion.lon, sion.lat, CENTER, RADIUS), -1)
 })

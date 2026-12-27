@@ -70,11 +70,11 @@ export default function WinePage({ slug }: { slug?: string }) {
 
       <WineRack bottles={bottles} filters={filters} setFilters={setFilters} />
 
+      <WineGlobe bottles={bottles} />
+
       <GuideBoard guides={guides} />
 
       <CellarIndex sorted={sorted} listing={listing} setListing={setListing} />
-
-      <WineGlobe bottles={bottles} />
 
       {open && (
         <PostDialog

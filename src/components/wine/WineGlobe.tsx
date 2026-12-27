@@ -5,14 +5,11 @@ import { googleEarthUrl, VINEYARDS } from '../../content/vineyards'
 import { pinsFor, type Pin } from '../../content/winePlaces'
 import PixelWindow from '../PixelWindow'
 import { postLink } from './display'
-import { isLand, project, rad, turnToward } from './globeMath'
+import { CENTER, heartAt, heartMiddle, isLand, RADIUS, rad, SIZE, turnToward } from './globeMath'
 
-// The globe is drawn at 80×80 pixels and scaled up with crisp edges, to match the site's pixel art.
-const SIZE = 80
-const RADIUS = 37
-const CENTER = SIZE / 2
 const SPIN = 9 // degrees a second
 const TILT = 18 // how far the north pole leans toward you, in degrees
+const TAP = 6 // how far, in CSS pixels, a press can wander and still count as a tap
 
 const COLORS = {
   ocean: [143, 183, 255], // --blue
@@ -65,10 +62,10 @@ function draw(ctx: CanvasRenderingContext2D, centerLon: number, tilt: number, pi
   // Pins on the side facing you, the picked one last so it sits on top.
   const order = pins.map((_, i) => i).sort((a, b) => (a === picked ? 1 : b === picked ? -1 : 0))
   for (const i of order) {
-    const { x, y, z } = project(pins[i].lat, pins[i].lon, centerLon, tilt)
-    if (z < 0.12) continue
-    const left = Math.round(CENTER + x * RADIUS) - 3
-    const top = Math.round(CENTER - y * RADIUS) - 5
+    const middle = heartMiddle(pins[i].lat, pins[i].lon, centerLon, tilt, CENTER, RADIUS)
+    if (!middle) continue
+    const left = middle.x - 3.5
+    const top = middle.y - 3
     const fill = i === picked ? COLORS.picked : COLORS.pin
     HEART.forEach((line, dy) =>
       [...line].forEach((cell, dx) => {
@@ -124,7 +121,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
   const pins = useMemo(() => pinsFor(bottles), [bottles])
   const countries = new Set(pins.map((pin) => pin.country)).size
   const canvas = useRef<HTMLCanvasElement>(null)
-  const view = useRef({ lon: 10, tilt: TILT, target: undefined as { lon: number; tilt: number } | undefined, dragging: undefined as { x: number; lon: number } | undefined })
+  const view = useRef({ lon: 10, tilt: TILT, target: undefined as { lon: number; tilt: number } | undefined, dragging: undefined as { x: number; y: number; lon: number; heart: number } | undefined })
   const [picked, setPicked] = useState(-1)
   const reduced = useReducedMotion()
   // Until someone presses Pause or Spin, the globe spins unless they've turned motion off.
@@ -174,19 +171,37 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
     view.current.target = { lon: turnToward(view.current.lon, pins[i].lon), tilt: Math.max(-45, Math.min(55, pins[i].lat)) }
   }
 
-  // Dragging sideways turns the globe. Vertical drags are left to the page, so it still scrolls on phones.
+  /** The heart under the pointer, if any. */
+  const heartUnder = (e: PointerEvent<HTMLCanvasElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    const [px, py] = [((e.clientX - box.left) / box.width) * SIZE, ((e.clientY - box.top) / box.height) * SIZE]
+    return heartAt(pins, px, py, view.current.lon, view.current.tilt, CENTER, RADIUS)
+  }
+
+  // Dragging sideways turns the globe, and a tap on a heart picks its place.
+  // Vertical drags are left to the page, so it still scrolls on phones.
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    view.current.dragging = { x: e.clientX, lon: view.current.lon }
-    view.current.target = undefined
+    view.current.dragging = { x: e.clientX, y: e.clientY, lon: view.current.lon, heart: heartUnder(e) }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
     const drag = view.current.dragging
-    if (!drag) return
+    if (!drag) {
+      e.currentTarget.classList.toggle('over-heart', heartUnder(e) >= 0)
+      return
+    }
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < TAP) return
+    drag.heart = -1
+    view.current.target = undefined
     const width = e.currentTarget.getBoundingClientRect().width
     view.current.lon = drag.lon - ((e.clientX - drag.x) / width) * 180
   }
-  const up = () => (view.current.dragging = undefined)
+  const up = () => {
+    const heart = view.current.dragging?.heart ?? -1
+    view.current.dragging = undefined
+    if (heart >= 0) pick(heart)
+  }
+  const cancel = () => (view.current.dragging = undefined)
 
   if (!pins.length) return null
   const chosen = pins[picked]
@@ -211,7 +226,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}
-            onPointerCancel={up}
+            onPointerCancel={cancel}
           />
           <button type="button" className="filter-chip globe-spin" aria-pressed={spinning} onClick={() => setChoice(!spinning)}>
             {spinning ? '❚❚ Pause' : '▶ Spin'}
@@ -255,7 +270,7 @@ export default function WineGlobe({ bottles }: { bottles: WinePost[] }) {
                 </ul>
               </>
             ) : (
-              <p>Pick a place to spin the globe there and see what I tried.</p>
+              <p>Pick a place or tap a heart to see what I tried there, with each vineyard on Google Earth.</p>
             )}
           </div>
         </div>
