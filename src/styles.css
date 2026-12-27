@@ -1403,6 +1403,15 @@ button.pixel-button:active {
     grid-row: auto;
   }
 
+  /* Both header columns get the full width, so their white rules match and the menu has room for two columns. */
+  .header-col {
+    max-width: none;
+  }
+
+  .header-roles {
+    text-wrap: balance;
+  }
+
   .header-cta {
     grid-row: 1;
     justify-self: end;
@@ -1420,6 +1429,18 @@ button.pixel-button:active {
 
   .facts {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Two menu links to a row, so the 44px tap rows on touch screens take half the height. Only from 360px: below that
+   the two longest names (with the current page's ▸) don't fit side by side in every font, so the menu stays one
+   column. At 360px there's about 25px to spare. */
+@media (min-width: 360px) and (max-width: 560px) {
+  .site-header nav {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    column-gap: 20px;
   }
 }
 
@@ -2476,7 +2497,7 @@ h1[tabindex='-1']:focus {
 @media (pointer: coarse) {
   /* Each link is one 44px row, with no extra gap, so the list grows as little as it can. */
   .site-header nav {
-    gap: 0;
+    row-gap: 0;
   }
 
   .site-header nav a,
