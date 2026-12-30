@@ -2467,6 +2467,11 @@ button.pixel-button:active {
   rotate: 0.9deg;
 }
 
+/* Content images sit in a <picture> for their WebP copies (src/components/Picture.tsx); it shouldn't change the layout. */
+picture {
+  display: contents;
+}
+
 .card-cover {
   display: block;
   width: 100%;
