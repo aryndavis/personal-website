@@ -1,5 +1,10 @@
 import type { Block } from '../../content/types'
+import Picture from '../Picture'
 import InlineText from './InlineText'
+
+// The post column is at most 720px wide; a before/after pair splits it in two.
+const POST_SIZES = '(min-width: 760px) 720px, 100vw'
+const PAIR_SIZES = '(min-width: 760px) 360px, 50vw'
 
 /** A post's writing: paragraphs, headings, lists, quotes, code, images and before/after pairs. */
 export default function PostBody({ blocks }: { blocks: Block[] }) {
@@ -12,7 +17,7 @@ export default function PostBody({ blocks }: { blocks: Block[] }) {
           case 'image':
             return (
               <figure key={index} className="post-figure">
-                <img src={`${import.meta.env.BASE_URL}${block.src}`} alt={block.alt} loading="lazy" />
+                <Picture src={block.src} alt={block.alt} sizes={POST_SIZES} />
                 {block.caption && <figcaption>{block.caption}</figcaption>}
               </figure>
             )
@@ -23,7 +28,7 @@ export default function PostBody({ blocks }: { blocks: Block[] }) {
                   {(['before', 'after'] as const).map((side) => (
                     <div key={side}>
                       <span className="post-compare-label">{side === 'before' ? 'Before' : 'After'}</span>
-                      <img src={`${import.meta.env.BASE_URL}${block[side].src}`} alt={`${side === 'before' ? 'Before' : 'After'}: ${block[side].alt}`} loading="lazy" />
+                      <Picture src={block[side].src} alt={`${side === 'before' ? 'Before' : 'After'}: ${block[side].alt}`} sizes={PAIR_SIZES} />
                     </div>
                   ))}
                 </div>

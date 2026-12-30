@@ -13,6 +13,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b",
     "social-cards": "node scripts/social-cards.mjs",
+    "webp-images": "node scripts/webp-images.mjs",
     "wine-digest": "node scripts/wine-digest.mjs",
     "mutate": "node scripts/mutate-changed.mjs",
     "e2e": "playwright test",
